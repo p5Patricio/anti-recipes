@@ -12,13 +12,13 @@ Objective: store recipe and tool images and the database in the cloud while keep
 
 ## Tasks
 
-- P0 Spike, local only (Supabase local + self-hosted PowerSync in Docker, one table): go/no-go. Route: delegated to agy Neon, reviewed by agy Hydrogen. Branch `spike/powersync-supabase`, throwaway.
-- P1 Integer ids to UUID text ids, schema v4, local only, backup v2 (high risk: stored data).
+- P0 Spike, local only (Supabase local + self-hosted PowerSync in Docker, one table): go/no-go. Route: delegated to agy Neon, reviewed by agy Hydrogen. Branch `spike/powersync-supabase`, throwaway. Status: done, GO (commit 3796aa5, report `spike/REPORT.md`).
+- P1 Integer ids to UUID text ids on all 16 tables (surrogate `id` for the 2 composite-key join tables and the 4 natural-key tables), remap the int ids stored as JSON in `app_settings`, schema v4, local only, backup v2 (high risk: stored data). Reserve nullable image path columns on `recipes` and `tools`.
 - P2 Supabase project: Postgres schema, constraints, RLS, Storage bucket, versioned SQL migrations.
-- P3 Auth: login, logout, offline after login.
-- P4 Sync: drift on PowerSync via drift_sqlite_async, sync rules per user, uploads through the Supabase client, constraints moved to DAOs and Postgres (high risk).
-- P5 First upload of existing local data.
-- P6 Images: pick or take, compress, cache, upload to Storage, offline queue.
+- P3 Auth: login, logout, offline after login; call `disconnectAndClear()` on sign-out so no data leaks between accounts on a shared device. Add the Android `INTERNET` permission and verify a release APK build.
+- P4 Sync: drift on PowerSync via drift_sqlite_async, sync streams per user (sync rules are deprecated), uploads through the Supabase client, constraints moved to DAOs and Postgres (high risk). Drift must not run `createAll()` on PowerSync views. Replace the 5 `insertOnConflictUpdate` call sites with select-then-update/insert (not `insertOrReplace`, which drops omitted columns) and the `ORDER BY rowid` in the backup codec. Multi-user uniqueness becomes `UNIQUE (owner_id, ...)` in Postgres.
+- P5 First upload of existing local data: assign `owner_id` to pre-login rows on first sign-in and deduplicate seeded ingredients and tools (`seed_names.dart`) when a second device signs in.
+- P6 Images: pick or take, compress, cache, upload to a Supabase Storage bucket with per-owner policies (created in P2), with a separate offline queue for binaries (PowerSync does not sync blobs).
 - P7 Docs, privacy, QA checklist, decide the fate of the JSON backup.
 
 New dependencies (to be confirmed by the owner when introduced): `supabase_flutter`, `powersync`, `drift_sqlite_async`, `image_picker`, an image compressor.
@@ -29,4 +29,5 @@ New dependencies (to be confirmed by the owner when introduced): `supabase_flutt
 - Research: no framework migration needed; MongoDB Atlas Device Sync reached end of life on 2025-09-30; Supabase + PowerSync chosen because the schema is relational and writes need no custom backend.
 - L2 (2026-11-28): "Abierto a otros" (to MongoDB being optional). "Sí, armar plan".
 - L3 (2026-11-28): "Muy bien, si hay que iniciar con las fases, para el desarrollo debes usar un equipo de agentes de antigravity con neón e hydrogen para evitar gastar límites de uso de claude." Owner then approved running agy agents autonomously (auto-approved tools) in isolated worktrees for a fully local P0: "Sí, arrancar".
-- Known risk to verify in P0: PowerSync requires text UUID ids and, client side, does not enforce foreign keys, cascades or unique constraints.
+- P0 result (2026-11-28): GO. Neon's report and Hydrogen's independent review agree; parent re-ran `flutter test` (289 passed, 1 live test skipped) and the constraint tests (6 passed). Confirmed: drift watch works over PowerSync, offline writes queue and upload, emulator works, client SQLite enforces only `id` uniqueness. Advisories folded into P1-P6 above; the live test is timing-sensitive on cold containers. Dependencies resolved: powersync 2.6.2, supabase_flutter 2.18.3, drift_sqlite_async 0.3.1.
+- Known risk to verify in P0 (now confirmed): PowerSync requires text UUID ids and, client side, does not enforce foreign keys, cascades or unique constraints.
