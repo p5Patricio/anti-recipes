@@ -1,6 +1,6 @@
 # Current status
 
-Snapshot: **2026-11-27**. `main` holds the MVP, CI, the follow-up work described under "Follow-up work (Milestone 1)" (pull request #10), the visual rebrand described under "Branding and theme" (pull request #11) and the English/Spanish localization described under "Localization".
+Snapshot: **2026-11-28**. `main` holds the MVP, CI, Milestone 1 (PR #10), branding/dark theme (PR #11), and English/Spanish localization (PRs #13 and #14). On branch `feat/uuid-ids`, cloud sync phase **P1** (schema v4 with UUID v4 text primary keys on all 16 tables, v3->v4 migration, and backup format v2 with v1 import) is implemented locally.
 
 ## Summary
 
@@ -8,9 +8,9 @@ The MVP defined in [product-vision.md](product-vision.md) is **fully implemented
 
 | Check | Result | Verified |
 |-------|--------|----------|
-| `dart format lib test` | No changes needed (138 files) | Yes, on 2026-11-26 with Milestone 1 applied |
-| `flutter analyze` | No issues | Yes, on 2026-11-26 with Milestone 1 applied |
-| `flutter test` | 283 tests passing | Yes, on 2026-11-27 with localization applied |
+| `dart format lib test` | No changes needed (161 files) | Yes, on 2026-11-28 with P1 applied |
+| `flutter analyze` | No issues | Yes, on 2026-11-28 with P1 applied |
+| `flutter test` | 296 tests passing | Yes, on 2026-11-28 with P1 applied |
 | Debug APK build | Succeeds (first build about 6 minutes, includes Gradle and NDK downloads) | Yes |
 | Boot on Android 16 emulator | App starts and shows the Today dashboard in the dark theme; splash, app bar logo and launcher icon render correctly | Yes (screenshots, 2026-11-27) |
 | Manual walk-through of recipes, pantry, planner, backup | Not done | No |
@@ -78,6 +78,16 @@ The UI is available in English and Spanish.
 - **Tests:** English assertions are unchanged; Spanish smoke tests exist for recipes, Today, targets, the planner and backup errors, plus ARB key parity and language switching/persistence tests.
 
 Seeded data: the 10 starter ingredients and 6 starter tools are stored as English names, so `lib/core/database/seed_names.dart` holds their Spanish names and `syncSeedNames` renames the rows on startup and whenever the effective language changes (`SeedNamesSync` in `lib/core/l10n/`). A row is renamed only if its name is still exactly the seeded name and the target name is free, so names the user edited or created are never touched, ids do not change and the switch is reversible. After restoring a backup the names are re-synced at the next startup or language change. Other user data (recipes and anything the user typed) is never translated. Number formatting keeps a dot as decimal separator in both languages. Spanish copy was written by an AI and has not been reviewed by a native speaker.
+
+## Cloud sync Phase P1 (branch `feat/uuid-ids`)
+
+Local-only preparation for PowerSync + Supabase (no cloud code or new packages):
+
+- **UUID v4 helper** in `lib/core/ids/uuid.dart` using `dart:math` `Random.secure()`.
+- **Schema v4**: all 16 tables have `id TEXT PRIMARY KEY` (lowercase RFC 4122 v4 UUID); all foreign keys are `TEXT`; the 2 composite-key join tables and 4 natural-key tables keep `UNIQUE` constraints on their original keys; `recipes` and `tools` add nullable `image_path TEXT` (reserved for P6).
+- **Transactional migration v3 -> v4** (`lib/core/database/migration_v4.dart`) converts all existing data, rewrites every foreign key, remaps integer ids inside `app_settings` (`active_plan_selection`, `shopping_checked_ids`, dropping dangling references), verifies `PRAGMA foreign_key_check`, and preserves v1 -> v2 -> v3 -> v4 upgrades.
+- **Backup format v2**: exports text UUIDs with deterministic per-table `ORDER BY` (no `rowid`); imports both v2 and v1 (integer id) backups atomically with consistent UUID and `app_settings` remapping.
+- **DAOs and app layers**: all entity ids changed from `int` to `String`; the 5 `insertOnConflictUpdate` sites switched to select-then-update/insert; hydration undo uses deterministic `logged_at DESC, id DESC` ordering.
 
 ## Review status
 
