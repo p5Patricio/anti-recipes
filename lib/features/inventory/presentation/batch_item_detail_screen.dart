@@ -16,7 +16,7 @@ const double typicalPortionG = 150;
 class BatchItemDetailScreen extends ConsumerWidget {
   const BatchItemDetailScreen(this.batchItemId, {super.key});
 
-  final int batchItemId;
+  final String batchItemId;
 
   Future<void> _delete(BuildContext context, WidgetRef ref, String name) async {
     final navigator = Navigator.of(context);

@@ -10,7 +10,7 @@ void main() {
   final planner = BatchPlanner(exampleEngine());
 
   FreshAddition banana(double gramsPerMeal) => FreshAddition(
-    ingredientId: 8,
+    ingredientId: 'ing-8',
     name: 'Banana',
     category: 'fruit',
     per100: bananaPer100,
@@ -38,7 +38,7 @@ void main() {
     lines: [...base.lines, oilLine(oilG)],
   );
 
-  double lineG(PlannedRecipe r, int ingredientId) => r.lines
+  double lineG(PlannedRecipe r, String ingredientId) => r.lines
       .where((l) => l.ingredientId == ingredientId)
       .fold(0, (s, l) => s + l.rawG);
 
@@ -52,10 +52,10 @@ void main() {
     final list = ShoppingList.fromPlan(p);
 
     test('sums an ingredient shared by two recipes into one item', () {
-      final oil = list.items.where((i) => i.ingredientId == 3).single;
+      final oil = list.items.where((i) => i.ingredientId == 'ing-3').single;
       final expected =
-          lineG(p.recipeFor(PlanRole.proteinBase)!, 3) +
-          lineG(p.recipeFor(PlanRole.carbBase)!, 3);
+          lineG(p.recipeFor(PlanRole.proteinBase)!, 'ing-3') +
+          lineG(p.recipeFor(PlanRole.carbBase)!, 'ing-3');
 
       expect(expected, greaterThan(0));
       expect(oil.totalG, expected);
@@ -63,11 +63,14 @@ void main() {
     });
 
     test('totals the scaled raw weights of every recipe line', () {
-      final chicken = list.items.firstWhere((i) => i.ingredientId == 1);
-      final rice = list.items.firstWhere((i) => i.ingredientId == 2);
+      final chicken = list.items.firstWhere((i) => i.ingredientId == 'ing-1');
+      final rice = list.items.firstWhere((i) => i.ingredientId == 'ing-2');
 
-      expect(chicken.totalG, lineG(p.recipeFor(PlanRole.proteinBase)!, 1));
-      expect(rice.totalG, lineG(p.recipeFor(PlanRole.carbBase)!, 2));
+      expect(
+        chicken.totalG,
+        lineG(p.recipeFor(PlanRole.proteinBase)!, 'ing-1'),
+      );
+      expect(rice.totalG, lineG(p.recipeFor(PlanRole.carbBase)!, 'ing-2'));
       expect(chicken.totalG % 5, 0);
     });
 
@@ -86,7 +89,7 @@ void main() {
           fresh: [
             banana(50),
             FreshAddition(
-              ingredientId: 9,
+              ingredientId: 'ing-9',
               name: 'apple',
               category: 'fruit',
               per100: bananaPer100,
@@ -110,16 +113,19 @@ void main() {
 
     test('a fresh ingredient also used in a recipe is summed', () {
       final recipe = PlanRecipe(
-        id: 1,
+        id: 'rec-1',
         name: 'Chicken and banana',
         yieldFactor: 0.75,
-        lines: [chickenLine(), line(8, 'Banana', 'fruit', bananaPer100, 100)],
+        lines: [
+          chickenLine(),
+          line('ing-8', 'Banana', 'fruit', bananaPer100, 100),
+        ],
       );
       final p = plan(components: [protein(recipe)], fresh: [banana(100)]);
       final item = ShoppingList.fromPlan(p).items
-          .firstWhere((i) => i.ingredientId == 8);
+          .firstWhere((i) => i.ingredientId == 'ing-8');
 
-      expect(item.totalG, lineG(p.recipes.single, 8) + 900);
+      expect(item.totalG, lineG(p.recipes.single, 'ing-8') + 900);
     });
 
     test('no serving count without a known serving size', () {

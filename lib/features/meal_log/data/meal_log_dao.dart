@@ -4,6 +4,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/database/date_utils.dart';
 import '../../../core/database/ingredient_nutrients.dart';
 import '../../../core/database/tables.dart';
+import '../../../core/ids/uuid.dart';
 import '../../../core/nutrition/nutrients.dart';
 import '../../inventory/data/batch_nutrition.dart';
 import '../../nutrition_targets/domain/day_type.dart';
@@ -17,8 +18,8 @@ class MealComponentDraft {
     this.ingredientId,
     required this.grams,
   });
-  final int? batchItemId;
-  final int? ingredientId;
+  final String? batchItemId;
+  final String? ingredientId;
   final double grams;
 }
 
@@ -31,9 +32,9 @@ class MealComponentView {
     required this.grams,
     required this.nutrients,
   });
-  final int id;
-  final int? batchItemId;
-  final int? ingredientId;
+  final String id;
+  final String? batchItemId;
+  final String? ingredientId;
   final String label;
   final double grams;
   final Nutrients nutrients;
@@ -47,7 +48,7 @@ class MealView {
     required this.dayType,
     required this.components,
   });
-  final int id;
+  final String id;
   final DateTime date;
   final int slot;
   final DayType dayType;
@@ -87,7 +88,7 @@ class MealLogDao extends DatabaseAccessor<AppDatabase> with _$MealLogDaoMixin {
   MealLogDao(super.db);
 
   /// Creates the meal for `(date, slot)` or replaces its components.
-  Future<int> upsertMeal({
+  Future<String> upsertMeal({
     required DateTime date,
     required int slot,
     required DayType dayType,
@@ -98,10 +99,16 @@ class MealLogDao extends DatabaseAccessor<AppDatabase> with _$MealLogDaoMixin {
         await (select(mealLogs)
               ..where((m) => m.date.equals(day) & m.slot.equals(slot)))
             .getSingleOrNull();
-    final int id;
+    final String id;
     if (existing == null) {
-      id = await into(mealLogs).insert(
-        MealLogsCompanion.insert(date: day, slot: slot, dayType: dayType),
+      id = newUuid();
+      await into(mealLogs).insert(
+        MealLogsCompanion.insert(
+          id: Value(id),
+          date: day,
+          slot: slot,
+          dayType: dayType,
+        ),
       );
     } else {
       id = existing.id;
@@ -114,6 +121,7 @@ class MealLogDao extends DatabaseAccessor<AppDatabase> with _$MealLogDaoMixin {
       b.insertAll(mealComponents, [
         for (final c in components)
           MealComponentsCompanion.insert(
+            id: Value(newUuid()),
             mealLogId: id,
             batchItemId: Value(c.batchItemId),
             ingredientId: Value(c.ingredientId),
@@ -166,7 +174,7 @@ class MealLogDao extends DatabaseAccessor<AppDatabase> with _$MealLogDaoMixin {
       attachedDatabase,
       items,
     );
-    final recipeNames = <int, String>{
+    final recipeNames = <String, String>{
       for (final r in await (select(
         recipes,
       )..where((r) => r.id.isIn(items.map((i) => i.recipeId)))).get())
@@ -222,14 +230,41 @@ class MealLogDao extends DatabaseAccessor<AppDatabase> with _$MealLogDaoMixin {
     ];
   }
 
-  Future<int> addHydration(DateTime date, int ml, {DateTime? loggedAt}) =>
-      into(hydrationLogs).insert(
-        HydrationLogsCompanion.insert(
-          date: dateOnly(date),
-          ml: ml,
-          loggedAt: Value(loggedAt ?? DateTime.now()),
-        ),
-      );
+  Future<String> addHydration(DateTime date, int ml, {DateTime? loggedAt}) =>
+      transaction(() async {
+        final day = dateOnly(date);
+        var stamp = loggedAt ?? DateTime.now();
+        if (loggedAt == null) {
+          // Ensure strictly increasing timestamps at whole-second resolution so
+          // undoLastHydration deterministically removes the latest entry even
+          // when multiple entries are logged within the same second.
+          final latest =
+              await (select(hydrationLogs)
+                    ..where((h) => h.date.equals(day))
+                    ..orderBy([(h) => OrderingTerm.desc(h.loggedAt)])
+                    ..limit(1))
+                  .getSingleOrNull();
+          if (latest != null) {
+            final latestSec = latest.loggedAt.millisecondsSinceEpoch ~/ 1000;
+            final stampSec = stamp.millisecondsSinceEpoch ~/ 1000;
+            if (stampSec <= latestSec) {
+              stamp = DateTime.fromMillisecondsSinceEpoch(
+                (latestSec + 1) * 1000,
+              );
+            }
+          }
+        }
+        final id = newUuid();
+        await into(hydrationLogs).insert(
+          HydrationLogsCompanion.insert(
+            id: Value(id),
+            date: day,
+            ml: ml,
+            loggedAt: Value(stamp),
+          ),
+        );
+        return id;
+      });
 
   Stream<int> watchHydrationMl(DateTime date) {
     final total = hydrationLogs.ml.sum();
@@ -246,7 +281,10 @@ class MealLogDao extends DatabaseAccessor<AppDatabase> with _$MealLogDaoMixin {
     final last =
         await (select(hydrationLogs)
               ..where((h) => h.date.equals(dateOnly(date)))
-              ..orderBy([(h) => OrderingTerm.desc(h.id)])
+              ..orderBy([
+                (h) => OrderingTerm.desc(h.loggedAt),
+                (h) => OrderingTerm.desc(h.id),
+              ])
               ..limit(1))
             .getSingleOrNull();
     if (last == null) return null;
@@ -276,12 +314,19 @@ class MealLogDao extends DatabaseAccessor<AppDatabase> with _$MealLogDaoMixin {
     )..where((d) => d.date.equals(day))).getSingleOrNull();
     final fruit = ((row?.fruitPortions ?? 0) + fruitDelta).clamp(0, 999);
     final veg = ((row?.vegPortions ?? 0) + vegDelta).clamp(0, 999);
-    await into(dayLogs).insertOnConflictUpdate(
-      DayLogsCompanion.insert(
-        date: day,
-        fruitPortions: Value(fruit),
-        vegPortions: Value(veg),
-      ),
-    );
+    if (row != null) {
+      await (update(dayLogs)..where((d) => d.id.equals(row.id))).write(
+        DayLogsCompanion(fruitPortions: Value(fruit), vegPortions: Value(veg)),
+      );
+    } else {
+      await into(dayLogs).insert(
+        DayLogsCompanion.insert(
+          id: Value(newUuid()),
+          date: day,
+          fruitPortions: Value(fruit),
+          vegPortions: Value(veg),
+        ),
+      );
+    }
   });
 }

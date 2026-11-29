@@ -18,7 +18,7 @@ import 'widgets/recipe_summary_card.dart';
 class RecipeDetailScreen extends ConsumerWidget {
   const RecipeDetailScreen(this.recipeId, {super.key});
 
-  final int recipeId;
+  final String recipeId;
 
   Future<void> _edit(BuildContext context) async {
     final deleted = await Navigator.of(context).push<bool>(

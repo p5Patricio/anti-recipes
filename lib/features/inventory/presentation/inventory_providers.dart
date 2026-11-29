@@ -9,7 +9,7 @@ final stockProvider = StreamProvider<List<StockItem>>(
 );
 
 /// One stock item by batch item id; data(null) once it no longer exists.
-final stockItemProvider = Provider.family<AsyncValue<StockItem?>, int>(
+final stockItemProvider = Provider.family<AsyncValue<StockItem?>, String>(
   (ref, id) => ref
       .watch(stockProvider)
       .whenData((all) => all.where((s) => s.batchItemId == id).firstOrNull),
@@ -17,7 +17,7 @@ final stockItemProvider = Provider.family<AsyncValue<StockItem?>, int>(
 
 /// Meals that consumed the item; reloads whenever the stock changes.
 final batchConsumptionProvider = FutureProvider.autoDispose
-    .family<List<ConsumptionEntry>, int>((ref, id) {
+    .family<List<ConsumptionEntry>, String>((ref, id) {
       ref.watch(stockProvider);
       return ref.watch(inventoryDaoProvider).loadConsumption(id);
     });

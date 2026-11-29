@@ -157,7 +157,7 @@ void main() {
   ) async {
     final doc = jsonDecode(await sourceJson()) as Map<String, dynamic>;
     ((doc['data'] as Map)['recipe_ingredients'] as List).first['recipe_id'] =
-        9999;
+        '00000000-0000-4000-8000-000000000000';
     gateway.pickResult = jsonEncode(doc);
     await pumpBackup(tester);
 

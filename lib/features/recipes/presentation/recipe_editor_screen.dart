@@ -8,7 +8,7 @@ import 'recipe_editor_form.dart';
 
 /// One-shot load (not a stream) so saving never rewrites the form under the user.
 final _editorDataProvider = FutureProvider.autoDispose
-    .family<RecipeDetail?, int>(
+    .family<RecipeDetail?, String>(
       (ref, id) => ref.read(recipesDaoProvider).getRecipeDetail(id),
     );
 
@@ -18,7 +18,7 @@ final _editorDataProvider = FutureProvider.autoDispose
 class RecipeEditorScreen extends ConsumerWidget {
   const RecipeEditorScreen({super.key, this.recipeId});
 
-  final int? recipeId;
+  final String? recipeId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

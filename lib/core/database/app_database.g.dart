@@ -11,16 +11,13 @@ class $UserProfilesTable extends UserProfiles
   $UserProfilesTable(this.attachedDatabase, [this._alias]);
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
-  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
     'id',
     aliasedName,
     false,
-    hasAutoIncrement: true,
-    type: DriftSqlType.int,
+    type: DriftSqlType.string,
     requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'PRIMARY KEY AUTOINCREMENT',
-    ),
+    clientDefault: newUuid,
   );
   static const VerificationMeta _bodyWeightKgMeta = const VerificationMeta(
     'bodyWeightKg',
@@ -189,7 +186,7 @@ class $UserProfilesTable extends UserProfiles
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return UserProfile(
       id: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
+        DriftSqlType.string,
         data['${effectivePrefix}id'],
       )!,
       bodyWeightKg: attachedDatabase.typeMapping.read(
@@ -226,7 +223,7 @@ class $UserProfilesTable extends UserProfiles
 }
 
 class UserProfile extends DataClass implements Insertable<UserProfile> {
-  final int id;
+  final String id;
   final double? bodyWeightKg;
   final double proteinGPerDay;
   final double fatGPerDay;
@@ -245,7 +242,7 @@ class UserProfile extends DataClass implements Insertable<UserProfile> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    map['id'] = Variable<int>(id);
+    map['id'] = Variable<String>(id);
     if (!nullToAbsent || bodyWeightKg != null) {
       map['body_weight_kg'] = Variable<double>(bodyWeightKg);
     }
@@ -277,7 +274,7 @@ class UserProfile extends DataClass implements Insertable<UserProfile> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return UserProfile(
-      id: serializer.fromJson<int>(json['id']),
+      id: serializer.fromJson<String>(json['id']),
       bodyWeightKg: serializer.fromJson<double?>(json['bodyWeightKg']),
       proteinGPerDay: serializer.fromJson<double>(json['proteinGPerDay']),
       fatGPerDay: serializer.fromJson<double>(json['fatGPerDay']),
@@ -290,7 +287,7 @@ class UserProfile extends DataClass implements Insertable<UserProfile> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
-      'id': serializer.toJson<int>(id),
+      'id': serializer.toJson<String>(id),
       'bodyWeightKg': serializer.toJson<double?>(bodyWeightKg),
       'proteinGPerDay': serializer.toJson<double>(proteinGPerDay),
       'fatGPerDay': serializer.toJson<double>(fatGPerDay),
@@ -301,7 +298,7 @@ class UserProfile extends DataClass implements Insertable<UserProfile> {
   }
 
   UserProfile copyWith({
-    int? id,
+    String? id,
     Value<double?> bodyWeightKg = const Value.absent(),
     double? proteinGPerDay,
     double? fatGPerDay,
@@ -379,13 +376,14 @@ class UserProfile extends DataClass implements Insertable<UserProfile> {
 }
 
 class UserProfilesCompanion extends UpdateCompanion<UserProfile> {
-  final Value<int> id;
+  final Value<String> id;
   final Value<double?> bodyWeightKg;
   final Value<double> proteinGPerDay;
   final Value<double> fatGPerDay;
   final Value<int> mealsPerDay;
   final Value<double> proteinPerMealMin;
   final Value<double> proteinPerMealMax;
+  final Value<int> rowid;
   const UserProfilesCompanion({
     this.id = const Value.absent(),
     this.bodyWeightKg = const Value.absent(),
@@ -394,6 +392,7 @@ class UserProfilesCompanion extends UpdateCompanion<UserProfile> {
     this.mealsPerDay = const Value.absent(),
     this.proteinPerMealMin = const Value.absent(),
     this.proteinPerMealMax = const Value.absent(),
+    this.rowid = const Value.absent(),
   });
   UserProfilesCompanion.insert({
     this.id = const Value.absent(),
@@ -403,19 +402,21 @@ class UserProfilesCompanion extends UpdateCompanion<UserProfile> {
     required int mealsPerDay,
     required double proteinPerMealMin,
     required double proteinPerMealMax,
+    this.rowid = const Value.absent(),
   }) : proteinGPerDay = Value(proteinGPerDay),
        fatGPerDay = Value(fatGPerDay),
        mealsPerDay = Value(mealsPerDay),
        proteinPerMealMin = Value(proteinPerMealMin),
        proteinPerMealMax = Value(proteinPerMealMax);
   static Insertable<UserProfile> custom({
-    Expression<int>? id,
+    Expression<String>? id,
     Expression<double>? bodyWeightKg,
     Expression<double>? proteinGPerDay,
     Expression<double>? fatGPerDay,
     Expression<int>? mealsPerDay,
     Expression<double>? proteinPerMealMin,
     Expression<double>? proteinPerMealMax,
+    Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -425,17 +426,19 @@ class UserProfilesCompanion extends UpdateCompanion<UserProfile> {
       if (mealsPerDay != null) 'meals_per_day': mealsPerDay,
       if (proteinPerMealMin != null) 'protein_per_meal_min': proteinPerMealMin,
       if (proteinPerMealMax != null) 'protein_per_meal_max': proteinPerMealMax,
+      if (rowid != null) 'rowid': rowid,
     });
   }
 
   UserProfilesCompanion copyWith({
-    Value<int>? id,
+    Value<String>? id,
     Value<double?>? bodyWeightKg,
     Value<double>? proteinGPerDay,
     Value<double>? fatGPerDay,
     Value<int>? mealsPerDay,
     Value<double>? proteinPerMealMin,
     Value<double>? proteinPerMealMax,
+    Value<int>? rowid,
   }) {
     return UserProfilesCompanion(
       id: id ?? this.id,
@@ -445,6 +448,7 @@ class UserProfilesCompanion extends UpdateCompanion<UserProfile> {
       mealsPerDay: mealsPerDay ?? this.mealsPerDay,
       proteinPerMealMin: proteinPerMealMin ?? this.proteinPerMealMin,
       proteinPerMealMax: proteinPerMealMax ?? this.proteinPerMealMax,
+      rowid: rowid ?? this.rowid,
     );
   }
 
@@ -452,7 +456,7 @@ class UserProfilesCompanion extends UpdateCompanion<UserProfile> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     if (id.present) {
-      map['id'] = Variable<int>(id.value);
+      map['id'] = Variable<String>(id.value);
     }
     if (bodyWeightKg.present) {
       map['body_weight_kg'] = Variable<double>(bodyWeightKg.value);
@@ -472,6 +476,9 @@ class UserProfilesCompanion extends UpdateCompanion<UserProfile> {
     if (proteinPerMealMax.present) {
       map['protein_per_meal_max'] = Variable<double>(proteinPerMealMax.value);
     }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
     return map;
   }
 
@@ -484,7 +491,8 @@ class UserProfilesCompanion extends UpdateCompanion<UserProfile> {
           ..write('fatGPerDay: $fatGPerDay, ')
           ..write('mealsPerDay: $mealsPerDay, ')
           ..write('proteinPerMealMin: $proteinPerMealMin, ')
-          ..write('proteinPerMealMax: $proteinPerMealMax')
+          ..write('proteinPerMealMax: $proteinPerMealMax, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -496,6 +504,16 @@ class $DayTypeTargetRowsTable extends DayTypeTargetRows
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $DayTypeTargetRowsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: newUuid,
+  );
   @override
   late final GeneratedColumnWithTypeConverter<DayType, String> dayType =
       GeneratedColumn<String>(
@@ -504,6 +522,7 @@ class $DayTypeTargetRowsTable extends DayTypeTargetRows
         false,
         type: DriftSqlType.string,
         requiredDuringInsert: true,
+        defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
       ).withConverter<DayType>($DayTypeTargetRowsTable.$converterdayType);
   static const VerificationMeta _kcalMinMeta = const VerificationMeta(
     'kcalMin',
@@ -635,6 +654,7 @@ class $DayTypeTargetRowsTable extends DayTypeTargetRows
   );
   @override
   List<GeneratedColumn> get $columns => [
+    id,
     dayType,
     kcalMin,
     kcalMax,
@@ -661,6 +681,9 @@ class $DayTypeTargetRowsTable extends DayTypeTargetRows
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
     if (data.containsKey('kcal_min')) {
       context.handle(
         _kcalMinMeta,
@@ -767,11 +790,15 @@ class $DayTypeTargetRowsTable extends DayTypeTargetRows
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {dayType};
+  Set<GeneratedColumn> get $primaryKey => {id};
   @override
   DayTypeTargetRow map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return DayTypeTargetRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
       dayType: $DayTypeTargetRowsTable.$converterdayType.fromSql(
         attachedDatabase.typeMapping.read(
           DriftSqlType.string,
@@ -840,6 +867,7 @@ class $DayTypeTargetRowsTable extends DayTypeTargetRows
 
 class DayTypeTargetRow extends DataClass
     implements Insertable<DayTypeTargetRow> {
+  final String id;
   final DayType dayType;
   final double kcalMin;
   final double kcalMax;
@@ -854,6 +882,7 @@ class DayTypeTargetRow extends DataClass
   final double vegMin;
   final double vegMax;
   const DayTypeTargetRow({
+    required this.id,
     required this.dayType,
     required this.kcalMin,
     required this.kcalMax,
@@ -871,6 +900,7 @@ class DayTypeTargetRow extends DataClass
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
     {
       map['day_type'] = Variable<String>(
         $DayTypeTargetRowsTable.$converterdayType.toSql(dayType),
@@ -893,6 +923,7 @@ class DayTypeTargetRow extends DataClass
 
   DayTypeTargetRowsCompanion toCompanion(bool nullToAbsent) {
     return DayTypeTargetRowsCompanion(
+      id: Value(id),
       dayType: Value(dayType),
       kcalMin: Value(kcalMin),
       kcalMax: Value(kcalMax),
@@ -915,6 +946,7 @@ class DayTypeTargetRow extends DataClass
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return DayTypeTargetRow(
+      id: serializer.fromJson<String>(json['id']),
       dayType: $DayTypeTargetRowsTable.$converterdayType.fromJson(
         serializer.fromJson<String>(json['dayType']),
       ),
@@ -936,6 +968,7 @@ class DayTypeTargetRow extends DataClass
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
       'dayType': serializer.toJson<String>(
         $DayTypeTargetRowsTable.$converterdayType.toJson(dayType),
       ),
@@ -955,6 +988,7 @@ class DayTypeTargetRow extends DataClass
   }
 
   DayTypeTargetRow copyWith({
+    String? id,
     DayType? dayType,
     double? kcalMin,
     double? kcalMax,
@@ -969,6 +1003,7 @@ class DayTypeTargetRow extends DataClass
     double? vegMin,
     double? vegMax,
   }) => DayTypeTargetRow(
+    id: id ?? this.id,
     dayType: dayType ?? this.dayType,
     kcalMin: kcalMin ?? this.kcalMin,
     kcalMax: kcalMax ?? this.kcalMax,
@@ -985,6 +1020,7 @@ class DayTypeTargetRow extends DataClass
   );
   DayTypeTargetRow copyWithCompanion(DayTypeTargetRowsCompanion data) {
     return DayTypeTargetRow(
+      id: data.id.present ? data.id.value : this.id,
       dayType: data.dayType.present ? data.dayType.value : this.dayType,
       kcalMin: data.kcalMin.present ? data.kcalMin.value : this.kcalMin,
       kcalMax: data.kcalMax.present ? data.kcalMax.value : this.kcalMax,
@@ -1008,6 +1044,7 @@ class DayTypeTargetRow extends DataClass
   @override
   String toString() {
     return (StringBuffer('DayTypeTargetRow(')
+          ..write('id: $id, ')
           ..write('dayType: $dayType, ')
           ..write('kcalMin: $kcalMin, ')
           ..write('kcalMax: $kcalMax, ')
@@ -1027,6 +1064,7 @@ class DayTypeTargetRow extends DataClass
 
   @override
   int get hashCode => Object.hash(
+    id,
     dayType,
     kcalMin,
     kcalMax,
@@ -1045,6 +1083,7 @@ class DayTypeTargetRow extends DataClass
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is DayTypeTargetRow &&
+          other.id == this.id &&
           other.dayType == this.dayType &&
           other.kcalMin == this.kcalMin &&
           other.kcalMax == this.kcalMax &&
@@ -1061,6 +1100,7 @@ class DayTypeTargetRow extends DataClass
 }
 
 class DayTypeTargetRowsCompanion extends UpdateCompanion<DayTypeTargetRow> {
+  final Value<String> id;
   final Value<DayType> dayType;
   final Value<double> kcalMin;
   final Value<double> kcalMax;
@@ -1076,6 +1116,7 @@ class DayTypeTargetRowsCompanion extends UpdateCompanion<DayTypeTargetRow> {
   final Value<double> vegMax;
   final Value<int> rowid;
   const DayTypeTargetRowsCompanion({
+    this.id = const Value.absent(),
     this.dayType = const Value.absent(),
     this.kcalMin = const Value.absent(),
     this.kcalMax = const Value.absent(),
@@ -1092,6 +1133,7 @@ class DayTypeTargetRowsCompanion extends UpdateCompanion<DayTypeTargetRow> {
     this.rowid = const Value.absent(),
   });
   DayTypeTargetRowsCompanion.insert({
+    this.id = const Value.absent(),
     required DayType dayType,
     required double kcalMin,
     required double kcalMax,
@@ -1120,6 +1162,7 @@ class DayTypeTargetRowsCompanion extends UpdateCompanion<DayTypeTargetRow> {
        vegMin = Value(vegMin),
        vegMax = Value(vegMax);
   static Insertable<DayTypeTargetRow> custom({
+    Expression<String>? id,
     Expression<String>? dayType,
     Expression<double>? kcalMin,
     Expression<double>? kcalMax,
@@ -1136,6 +1179,7 @@ class DayTypeTargetRowsCompanion extends UpdateCompanion<DayTypeTargetRow> {
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
+      if (id != null) 'id': id,
       if (dayType != null) 'day_type': dayType,
       if (kcalMin != null) 'kcal_min': kcalMin,
       if (kcalMax != null) 'kcal_max': kcalMax,
@@ -1154,6 +1198,7 @@ class DayTypeTargetRowsCompanion extends UpdateCompanion<DayTypeTargetRow> {
   }
 
   DayTypeTargetRowsCompanion copyWith({
+    Value<String>? id,
     Value<DayType>? dayType,
     Value<double>? kcalMin,
     Value<double>? kcalMax,
@@ -1170,6 +1215,7 @@ class DayTypeTargetRowsCompanion extends UpdateCompanion<DayTypeTargetRow> {
     Value<int>? rowid,
   }) {
     return DayTypeTargetRowsCompanion(
+      id: id ?? this.id,
       dayType: dayType ?? this.dayType,
       kcalMin: kcalMin ?? this.kcalMin,
       kcalMax: kcalMax ?? this.kcalMax,
@@ -1190,6 +1236,9 @@ class DayTypeTargetRowsCompanion extends UpdateCompanion<DayTypeTargetRow> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
     if (dayType.present) {
       map['day_type'] = Variable<String>(
         $DayTypeTargetRowsTable.$converterdayType.toSql(dayType.value),
@@ -1240,6 +1289,7 @@ class DayTypeTargetRowsCompanion extends UpdateCompanion<DayTypeTargetRow> {
   @override
   String toString() {
     return (StringBuffer('DayTypeTargetRowsCompanion(')
+          ..write('id: $id, ')
           ..write('dayType: $dayType, ')
           ..write('kcalMin: $kcalMin, ')
           ..write('kcalMax: $kcalMax, ')
@@ -1265,6 +1315,16 @@ class $WeekScheduleEntriesTable extends WeekScheduleEntries
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $WeekScheduleEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: newUuid,
+  );
   static const VerificationMeta _weekdayMeta = const VerificationMeta(
     'weekday',
   );
@@ -1275,7 +1335,8 @@ class $WeekScheduleEntriesTable extends WeekScheduleEntries
     false,
     check: () => ComparableExpr(weekday).isBetweenValues(1, 7),
     type: DriftSqlType.int,
-    requiredDuringInsert: false,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
   );
   @override
   late final GeneratedColumnWithTypeConverter<DayType, String> dayType =
@@ -1287,7 +1348,7 @@ class $WeekScheduleEntriesTable extends WeekScheduleEntries
         requiredDuringInsert: true,
       ).withConverter<DayType>($WeekScheduleEntriesTable.$converterdayType);
   @override
-  List<GeneratedColumn> get $columns => [weekday, dayType];
+  List<GeneratedColumn> get $columns => [id, weekday, dayType];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1300,21 +1361,30 @@ class $WeekScheduleEntriesTable extends WeekScheduleEntries
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
     if (data.containsKey('weekday')) {
       context.handle(
         _weekdayMeta,
         weekday.isAcceptableOrUnknown(data['weekday']!, _weekdayMeta),
       );
+    } else if (isInserting) {
+      context.missing(_weekdayMeta);
     }
     return context;
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {weekday};
+  Set<GeneratedColumn> get $primaryKey => {id};
   @override
   WeekScheduleEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return WeekScheduleEntry(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
       weekday: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}weekday'],
@@ -1339,13 +1409,20 @@ class $WeekScheduleEntriesTable extends WeekScheduleEntries
 
 class WeekScheduleEntry extends DataClass
     implements Insertable<WeekScheduleEntry> {
+  final String id;
+
   /// 1 = Monday .. 7 = Sunday.
   final int weekday;
   final DayType dayType;
-  const WeekScheduleEntry({required this.weekday, required this.dayType});
+  const WeekScheduleEntry({
+    required this.id,
+    required this.weekday,
+    required this.dayType,
+  });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
     map['weekday'] = Variable<int>(weekday);
     {
       map['day_type'] = Variable<String>(
@@ -1357,6 +1434,7 @@ class WeekScheduleEntry extends DataClass
 
   WeekScheduleEntriesCompanion toCompanion(bool nullToAbsent) {
     return WeekScheduleEntriesCompanion(
+      id: Value(id),
       weekday: Value(weekday),
       dayType: Value(dayType),
     );
@@ -1368,6 +1446,7 @@ class WeekScheduleEntry extends DataClass
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return WeekScheduleEntry(
+      id: serializer.fromJson<String>(json['id']),
       weekday: serializer.fromJson<int>(json['weekday']),
       dayType: $WeekScheduleEntriesTable.$converterdayType.fromJson(
         serializer.fromJson<String>(json['dayType']),
@@ -1378,6 +1457,7 @@ class WeekScheduleEntry extends DataClass
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
       'weekday': serializer.toJson<int>(weekday),
       'dayType': serializer.toJson<String>(
         $WeekScheduleEntriesTable.$converterdayType.toJson(dayType),
@@ -1385,13 +1465,15 @@ class WeekScheduleEntry extends DataClass
     };
   }
 
-  WeekScheduleEntry copyWith({int? weekday, DayType? dayType}) =>
+  WeekScheduleEntry copyWith({String? id, int? weekday, DayType? dayType}) =>
       WeekScheduleEntry(
+        id: id ?? this.id,
         weekday: weekday ?? this.weekday,
         dayType: dayType ?? this.dayType,
       );
   WeekScheduleEntry copyWithCompanion(WeekScheduleEntriesCompanion data) {
     return WeekScheduleEntry(
+      id: data.id.present ? data.id.value : this.id,
       weekday: data.weekday.present ? data.weekday.value : this.weekday,
       dayType: data.dayType.present ? data.dayType.value : this.dayType,
     );
@@ -1400,6 +1482,7 @@ class WeekScheduleEntry extends DataClass
   @override
   String toString() {
     return (StringBuffer('WeekScheduleEntry(')
+          ..write('id: $id, ')
           ..write('weekday: $weekday, ')
           ..write('dayType: $dayType')
           ..write(')'))
@@ -1407,49 +1490,68 @@ class WeekScheduleEntry extends DataClass
   }
 
   @override
-  int get hashCode => Object.hash(weekday, dayType);
+  int get hashCode => Object.hash(id, weekday, dayType);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is WeekScheduleEntry &&
+          other.id == this.id &&
           other.weekday == this.weekday &&
           other.dayType == this.dayType);
 }
 
 class WeekScheduleEntriesCompanion extends UpdateCompanion<WeekScheduleEntry> {
+  final Value<String> id;
   final Value<int> weekday;
   final Value<DayType> dayType;
+  final Value<int> rowid;
   const WeekScheduleEntriesCompanion({
+    this.id = const Value.absent(),
     this.weekday = const Value.absent(),
     this.dayType = const Value.absent(),
+    this.rowid = const Value.absent(),
   });
   WeekScheduleEntriesCompanion.insert({
-    this.weekday = const Value.absent(),
+    this.id = const Value.absent(),
+    required int weekday,
     required DayType dayType,
-  }) : dayType = Value(dayType);
+    this.rowid = const Value.absent(),
+  }) : weekday = Value(weekday),
+       dayType = Value(dayType);
   static Insertable<WeekScheduleEntry> custom({
+    Expression<String>? id,
     Expression<int>? weekday,
     Expression<String>? dayType,
+    Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
+      if (id != null) 'id': id,
       if (weekday != null) 'weekday': weekday,
       if (dayType != null) 'day_type': dayType,
+      if (rowid != null) 'rowid': rowid,
     });
   }
 
   WeekScheduleEntriesCompanion copyWith({
+    Value<String>? id,
     Value<int>? weekday,
     Value<DayType>? dayType,
+    Value<int>? rowid,
   }) {
     return WeekScheduleEntriesCompanion(
+      id: id ?? this.id,
       weekday: weekday ?? this.weekday,
       dayType: dayType ?? this.dayType,
+      rowid: rowid ?? this.rowid,
     );
   }
 
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
     if (weekday.present) {
       map['weekday'] = Variable<int>(weekday.value);
     }
@@ -1458,14 +1560,19 @@ class WeekScheduleEntriesCompanion extends UpdateCompanion<WeekScheduleEntry> {
         $WeekScheduleEntriesTable.$converterdayType.toSql(dayType.value),
       );
     }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
     return map;
   }
 
   @override
   String toString() {
     return (StringBuffer('WeekScheduleEntriesCompanion(')
+          ..write('id: $id, ')
           ..write('weekday: $weekday, ')
-          ..write('dayType: $dayType')
+          ..write('dayType: $dayType, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -1479,16 +1586,13 @@ class $IngredientsTable extends Ingredients
   $IngredientsTable(this.attachedDatabase, [this._alias]);
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
-  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
     'id',
     aliasedName,
     false,
-    hasAutoIncrement: true,
-    type: DriftSqlType.int,
+    type: DriftSqlType.string,
     requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'PRIMARY KEY AUTOINCREMENT',
-    ),
+    clientDefault: newUuid,
   );
   static const VerificationMeta _nameMeta = const VerificationMeta('name');
   @override
@@ -1721,7 +1825,7 @@ class $IngredientsTable extends Ingredients
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return Ingredient(
       id: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
+        DriftSqlType.string,
         data['${effectivePrefix}id'],
       )!,
       name: attachedDatabase.typeMapping.read(
@@ -1774,7 +1878,7 @@ class $IngredientsTable extends Ingredients
 }
 
 class Ingredient extends DataClass implements Insertable<Ingredient> {
-  final int id;
+  final String id;
   final String name;
   final String category;
   final bool isFruit;
@@ -1801,7 +1905,7 @@ class Ingredient extends DataClass implements Insertable<Ingredient> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    map['id'] = Variable<int>(id);
+    map['id'] = Variable<String>(id);
     map['name'] = Variable<String>(name);
     map['category'] = Variable<String>(category);
     map['is_fruit'] = Variable<bool>(isFruit);
@@ -1841,7 +1945,7 @@ class Ingredient extends DataClass implements Insertable<Ingredient> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return Ingredient(
-      id: serializer.fromJson<int>(json['id']),
+      id: serializer.fromJson<String>(json['id']),
       name: serializer.fromJson<String>(json['name']),
       category: serializer.fromJson<String>(json['category']),
       isFruit: serializer.fromJson<bool>(json['isFruit']),
@@ -1858,7 +1962,7 @@ class Ingredient extends DataClass implements Insertable<Ingredient> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
-      'id': serializer.toJson<int>(id),
+      'id': serializer.toJson<String>(id),
       'name': serializer.toJson<String>(name),
       'category': serializer.toJson<String>(category),
       'isFruit': serializer.toJson<bool>(isFruit),
@@ -1873,7 +1977,7 @@ class Ingredient extends DataClass implements Insertable<Ingredient> {
   }
 
   Ingredient copyWith({
-    int? id,
+    String? id,
     String? name,
     String? category,
     bool? isFruit,
@@ -1967,7 +2071,7 @@ class Ingredient extends DataClass implements Insertable<Ingredient> {
 }
 
 class IngredientsCompanion extends UpdateCompanion<Ingredient> {
-  final Value<int> id;
+  final Value<String> id;
   final Value<String> name;
   final Value<String> category;
   final Value<bool> isFruit;
@@ -1978,6 +2082,7 @@ class IngredientsCompanion extends UpdateCompanion<Ingredient> {
   final Value<double> fat100;
   final Value<double> carbs100;
   final Value<double> fiber100;
+  final Value<int> rowid;
   const IngredientsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -1990,6 +2095,7 @@ class IngredientsCompanion extends UpdateCompanion<Ingredient> {
     this.fat100 = const Value.absent(),
     this.carbs100 = const Value.absent(),
     this.fiber100 = const Value.absent(),
+    this.rowid = const Value.absent(),
   });
   IngredientsCompanion.insert({
     this.id = const Value.absent(),
@@ -2003,6 +2109,7 @@ class IngredientsCompanion extends UpdateCompanion<Ingredient> {
     required double fat100,
     required double carbs100,
     required double fiber100,
+    this.rowid = const Value.absent(),
   }) : name = Value(name),
        category = Value(category),
        kcal100 = Value(kcal100),
@@ -2011,7 +2118,7 @@ class IngredientsCompanion extends UpdateCompanion<Ingredient> {
        carbs100 = Value(carbs100),
        fiber100 = Value(fiber100);
   static Insertable<Ingredient> custom({
-    Expression<int>? id,
+    Expression<String>? id,
     Expression<String>? name,
     Expression<String>? category,
     Expression<bool>? isFruit,
@@ -2022,6 +2129,7 @@ class IngredientsCompanion extends UpdateCompanion<Ingredient> {
     Expression<double>? fat100,
     Expression<double>? carbs100,
     Expression<double>? fiber100,
+    Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2035,11 +2143,12 @@ class IngredientsCompanion extends UpdateCompanion<Ingredient> {
       if (fat100 != null) 'fat100': fat100,
       if (carbs100 != null) 'carbs100': carbs100,
       if (fiber100 != null) 'fiber100': fiber100,
+      if (rowid != null) 'rowid': rowid,
     });
   }
 
   IngredientsCompanion copyWith({
-    Value<int>? id,
+    Value<String>? id,
     Value<String>? name,
     Value<String>? category,
     Value<bool>? isFruit,
@@ -2050,6 +2159,7 @@ class IngredientsCompanion extends UpdateCompanion<Ingredient> {
     Value<double>? fat100,
     Value<double>? carbs100,
     Value<double>? fiber100,
+    Value<int>? rowid,
   }) {
     return IngredientsCompanion(
       id: id ?? this.id,
@@ -2063,6 +2173,7 @@ class IngredientsCompanion extends UpdateCompanion<Ingredient> {
       fat100: fat100 ?? this.fat100,
       carbs100: carbs100 ?? this.carbs100,
       fiber100: fiber100 ?? this.fiber100,
+      rowid: rowid ?? this.rowid,
     );
   }
 
@@ -2070,7 +2181,7 @@ class IngredientsCompanion extends UpdateCompanion<Ingredient> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     if (id.present) {
-      map['id'] = Variable<int>(id.value);
+      map['id'] = Variable<String>(id.value);
     }
     if (name.present) {
       map['name'] = Variable<String>(name.value);
@@ -2102,6 +2213,9 @@ class IngredientsCompanion extends UpdateCompanion<Ingredient> {
     if (fiber100.present) {
       map['fiber100'] = Variable<double>(fiber100.value);
     }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
     return map;
   }
 
@@ -2118,7 +2232,8 @@ class IngredientsCompanion extends UpdateCompanion<Ingredient> {
           ..write('protein100: $protein100, ')
           ..write('fat100: $fat100, ')
           ..write('carbs100: $carbs100, ')
-          ..write('fiber100: $fiber100')
+          ..write('fiber100: $fiber100, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -2131,16 +2246,13 @@ class $ToolsTable extends Tools with TableInfo<$ToolsTable, Tool> {
   $ToolsTable(this.attachedDatabase, [this._alias]);
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
-  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
     'id',
     aliasedName,
     false,
-    hasAutoIncrement: true,
-    type: DriftSqlType.int,
+    type: DriftSqlType.string,
     requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'PRIMARY KEY AUTOINCREMENT',
-    ),
+    clientDefault: newUuid,
   );
   static const VerificationMeta _nameMeta = const VerificationMeta('name');
   @override
@@ -2152,8 +2264,19 @@ class $ToolsTable extends Tools with TableInfo<$ToolsTable, Tool> {
     requiredDuringInsert: true,
     defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
   );
+  static const VerificationMeta _imagePathMeta = const VerificationMeta(
+    'imagePath',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, name];
+  late final GeneratedColumn<String> imagePath = GeneratedColumn<String>(
+    'image_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, name, imagePath];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -2177,6 +2300,12 @@ class $ToolsTable extends Tools with TableInfo<$ToolsTable, Tool> {
     } else if (isInserting) {
       context.missing(_nameMeta);
     }
+    if (data.containsKey('image_path')) {
+      context.handle(
+        _imagePathMeta,
+        imagePath.isAcceptableOrUnknown(data['image_path']!, _imagePathMeta),
+      );
+    }
     return context;
   }
 
@@ -2187,13 +2316,17 @@ class $ToolsTable extends Tools with TableInfo<$ToolsTable, Tool> {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return Tool(
       id: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
+        DriftSqlType.string,
         data['${effectivePrefix}id'],
       )!,
       name: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}name'],
       )!,
+      imagePath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}image_path'],
+      ),
     );
   }
 
@@ -2204,19 +2337,29 @@ class $ToolsTable extends Tools with TableInfo<$ToolsTable, Tool> {
 }
 
 class Tool extends DataClass implements Insertable<Tool> {
-  final int id;
+  final String id;
   final String name;
-  const Tool({required this.id, required this.name});
+  final String? imagePath;
+  const Tool({required this.id, required this.name, this.imagePath});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    map['id'] = Variable<int>(id);
+    map['id'] = Variable<String>(id);
     map['name'] = Variable<String>(name);
+    if (!nullToAbsent || imagePath != null) {
+      map['image_path'] = Variable<String>(imagePath);
+    }
     return map;
   }
 
   ToolsCompanion toCompanion(bool nullToAbsent) {
-    return ToolsCompanion(id: Value(id), name: Value(name));
+    return ToolsCompanion(
+      id: Value(id),
+      name: Value(name),
+      imagePath: imagePath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(imagePath),
+    );
   }
 
   factory Tool.fromJson(
@@ -2225,25 +2368,35 @@ class Tool extends DataClass implements Insertable<Tool> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return Tool(
-      id: serializer.fromJson<int>(json['id']),
+      id: serializer.fromJson<String>(json['id']),
       name: serializer.fromJson<String>(json['name']),
+      imagePath: serializer.fromJson<String?>(json['imagePath']),
     );
   }
   @override
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
-      'id': serializer.toJson<int>(id),
+      'id': serializer.toJson<String>(id),
       'name': serializer.toJson<String>(name),
+      'imagePath': serializer.toJson<String?>(imagePath),
     };
   }
 
-  Tool copyWith({int? id, String? name}) =>
-      Tool(id: id ?? this.id, name: name ?? this.name);
+  Tool copyWith({
+    String? id,
+    String? name,
+    Value<String?> imagePath = const Value.absent(),
+  }) => Tool(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    imagePath: imagePath.present ? imagePath.value : this.imagePath,
+  );
   Tool copyWithCompanion(ToolsCompanion data) {
     return Tool(
       id: data.id.present ? data.id.value : this.id,
       name: data.name.present ? data.name.value : this.name,
+      imagePath: data.imagePath.present ? data.imagePath.value : this.imagePath,
     );
   }
 
@@ -2251,50 +2404,82 @@ class Tool extends DataClass implements Insertable<Tool> {
   String toString() {
     return (StringBuffer('Tool(')
           ..write('id: $id, ')
-          ..write('name: $name')
+          ..write('name: $name, ')
+          ..write('imagePath: $imagePath')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, name);
+  int get hashCode => Object.hash(id, name, imagePath);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is Tool && other.id == this.id && other.name == this.name);
+      (other is Tool &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.imagePath == this.imagePath);
 }
 
 class ToolsCompanion extends UpdateCompanion<Tool> {
-  final Value<int> id;
+  final Value<String> id;
   final Value<String> name;
+  final Value<String?> imagePath;
+  final Value<int> rowid;
   const ToolsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
+    this.imagePath = const Value.absent(),
+    this.rowid = const Value.absent(),
   });
-  ToolsCompanion.insert({this.id = const Value.absent(), required String name})
-    : name = Value(name);
+  ToolsCompanion.insert({
+    this.id = const Value.absent(),
+    required String name,
+    this.imagePath = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : name = Value(name);
   static Insertable<Tool> custom({
-    Expression<int>? id,
+    Expression<String>? id,
     Expression<String>? name,
+    Expression<String>? imagePath,
+    Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (name != null) 'name': name,
+      if (imagePath != null) 'image_path': imagePath,
+      if (rowid != null) 'rowid': rowid,
     });
   }
 
-  ToolsCompanion copyWith({Value<int>? id, Value<String>? name}) {
-    return ToolsCompanion(id: id ?? this.id, name: name ?? this.name);
+  ToolsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<String?>? imagePath,
+    Value<int>? rowid,
+  }) {
+    return ToolsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      imagePath: imagePath ?? this.imagePath,
+      rowid: rowid ?? this.rowid,
+    );
   }
 
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     if (id.present) {
-      map['id'] = Variable<int>(id.value);
+      map['id'] = Variable<String>(id.value);
     }
     if (name.present) {
       map['name'] = Variable<String>(name.value);
+    }
+    if (imagePath.present) {
+      map['image_path'] = Variable<String>(imagePath.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
     }
     return map;
   }
@@ -2303,7 +2488,9 @@ class ToolsCompanion extends UpdateCompanion<Tool> {
   String toString() {
     return (StringBuffer('ToolsCompanion(')
           ..write('id: $id, ')
-          ..write('name: $name')
+          ..write('name: $name, ')
+          ..write('imagePath: $imagePath, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -2316,16 +2503,13 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, Recipe> {
   $RecipesTable(this.attachedDatabase, [this._alias]);
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
-  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
     'id',
     aliasedName,
     false,
-    hasAutoIncrement: true,
-    type: DriftSqlType.int,
+    type: DriftSqlType.string,
     requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'PRIMARY KEY AUTOINCREMENT',
-    ),
+    clientDefault: newUuid,
   );
   static const VerificationMeta _nameMeta = const VerificationMeta('name');
   @override
@@ -2378,6 +2562,17 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, Recipe> {
     requiredDuringInsert: false,
     defaultValue: currentDateAndTime,
   );
+  static const VerificationMeta _imagePathMeta = const VerificationMeta(
+    'imagePath',
+  );
+  @override
+  late final GeneratedColumn<String> imagePath = GeneratedColumn<String>(
+    'image_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2386,6 +2581,7 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, Recipe> {
     expectedYieldFactor,
     notes,
     createdAt,
+    imagePath,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2431,6 +2627,12 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, Recipe> {
         createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
       );
     }
+    if (data.containsKey('image_path')) {
+      context.handle(
+        _imagePathMeta,
+        imagePath.isAcceptableOrUnknown(data['image_path']!, _imagePathMeta),
+      );
+    }
     return context;
   }
 
@@ -2441,7 +2643,7 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, Recipe> {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return Recipe(
       id: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
+        DriftSqlType.string,
         data['${effectivePrefix}id'],
       )!,
       name: attachedDatabase.typeMapping.read(
@@ -2466,6 +2668,10 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, Recipe> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
       )!,
+      imagePath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}image_path'],
+      ),
     );
   }
 
@@ -2479,12 +2685,13 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, Recipe> {
 }
 
 class Recipe extends DataClass implements Insertable<Recipe> {
-  final int id;
+  final String id;
   final String name;
   final RecipeKind kind;
   final double expectedYieldFactor;
   final String? notes;
   final DateTime createdAt;
+  final String? imagePath;
   const Recipe({
     required this.id,
     required this.name,
@@ -2492,11 +2699,12 @@ class Recipe extends DataClass implements Insertable<Recipe> {
     required this.expectedYieldFactor,
     this.notes,
     required this.createdAt,
+    this.imagePath,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    map['id'] = Variable<int>(id);
+    map['id'] = Variable<String>(id);
     map['name'] = Variable<String>(name);
     {
       map['kind'] = Variable<String>($RecipesTable.$converterkind.toSql(kind));
@@ -2506,6 +2714,9 @@ class Recipe extends DataClass implements Insertable<Recipe> {
       map['notes'] = Variable<String>(notes);
     }
     map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || imagePath != null) {
+      map['image_path'] = Variable<String>(imagePath);
+    }
     return map;
   }
 
@@ -2519,6 +2730,9 @@ class Recipe extends DataClass implements Insertable<Recipe> {
           ? const Value.absent()
           : Value(notes),
       createdAt: Value(createdAt),
+      imagePath: imagePath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(imagePath),
     );
   }
 
@@ -2528,7 +2742,7 @@ class Recipe extends DataClass implements Insertable<Recipe> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return Recipe(
-      id: serializer.fromJson<int>(json['id']),
+      id: serializer.fromJson<String>(json['id']),
       name: serializer.fromJson<String>(json['name']),
       kind: $RecipesTable.$converterkind.fromJson(
         serializer.fromJson<String>(json['kind']),
@@ -2538,13 +2752,14 @@ class Recipe extends DataClass implements Insertable<Recipe> {
       ),
       notes: serializer.fromJson<String?>(json['notes']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      imagePath: serializer.fromJson<String?>(json['imagePath']),
     );
   }
   @override
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
-      'id': serializer.toJson<int>(id),
+      'id': serializer.toJson<String>(id),
       'name': serializer.toJson<String>(name),
       'kind': serializer.toJson<String>(
         $RecipesTable.$converterkind.toJson(kind),
@@ -2552,16 +2767,18 @@ class Recipe extends DataClass implements Insertable<Recipe> {
       'expectedYieldFactor': serializer.toJson<double>(expectedYieldFactor),
       'notes': serializer.toJson<String?>(notes),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'imagePath': serializer.toJson<String?>(imagePath),
     };
   }
 
   Recipe copyWith({
-    int? id,
+    String? id,
     String? name,
     RecipeKind? kind,
     double? expectedYieldFactor,
     Value<String?> notes = const Value.absent(),
     DateTime? createdAt,
+    Value<String?> imagePath = const Value.absent(),
   }) => Recipe(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -2569,6 +2786,7 @@ class Recipe extends DataClass implements Insertable<Recipe> {
     expectedYieldFactor: expectedYieldFactor ?? this.expectedYieldFactor,
     notes: notes.present ? notes.value : this.notes,
     createdAt: createdAt ?? this.createdAt,
+    imagePath: imagePath.present ? imagePath.value : this.imagePath,
   );
   Recipe copyWithCompanion(RecipesCompanion data) {
     return Recipe(
@@ -2580,6 +2798,7 @@ class Recipe extends DataClass implements Insertable<Recipe> {
           : this.expectedYieldFactor,
       notes: data.notes.present ? data.notes.value : this.notes,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      imagePath: data.imagePath.present ? data.imagePath.value : this.imagePath,
     );
   }
 
@@ -2591,14 +2810,22 @@ class Recipe extends DataClass implements Insertable<Recipe> {
           ..write('kind: $kind, ')
           ..write('expectedYieldFactor: $expectedYieldFactor, ')
           ..write('notes: $notes, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('imagePath: $imagePath')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, name, kind, expectedYieldFactor, notes, createdAt);
+  int get hashCode => Object.hash(
+    id,
+    name,
+    kind,
+    expectedYieldFactor,
+    notes,
+    createdAt,
+    imagePath,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2608,16 +2835,19 @@ class Recipe extends DataClass implements Insertable<Recipe> {
           other.kind == this.kind &&
           other.expectedYieldFactor == this.expectedYieldFactor &&
           other.notes == this.notes &&
-          other.createdAt == this.createdAt);
+          other.createdAt == this.createdAt &&
+          other.imagePath == this.imagePath);
 }
 
 class RecipesCompanion extends UpdateCompanion<Recipe> {
-  final Value<int> id;
+  final Value<String> id;
   final Value<String> name;
   final Value<RecipeKind> kind;
   final Value<double> expectedYieldFactor;
   final Value<String?> notes;
   final Value<DateTime> createdAt;
+  final Value<String?> imagePath;
+  final Value<int> rowid;
   const RecipesCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -2625,6 +2855,8 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
     this.expectedYieldFactor = const Value.absent(),
     this.notes = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.imagePath = const Value.absent(),
+    this.rowid = const Value.absent(),
   });
   RecipesCompanion.insert({
     this.id = const Value.absent(),
@@ -2633,15 +2865,19 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
     this.expectedYieldFactor = const Value.absent(),
     this.notes = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.imagePath = const Value.absent(),
+    this.rowid = const Value.absent(),
   }) : name = Value(name),
        kind = Value(kind);
   static Insertable<Recipe> custom({
-    Expression<int>? id,
+    Expression<String>? id,
     Expression<String>? name,
     Expression<String>? kind,
     Expression<double>? expectedYieldFactor,
     Expression<String>? notes,
     Expression<DateTime>? createdAt,
+    Expression<String>? imagePath,
+    Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2651,16 +2887,20 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
         'expected_yield_factor': expectedYieldFactor,
       if (notes != null) 'notes': notes,
       if (createdAt != null) 'created_at': createdAt,
+      if (imagePath != null) 'image_path': imagePath,
+      if (rowid != null) 'rowid': rowid,
     });
   }
 
   RecipesCompanion copyWith({
-    Value<int>? id,
+    Value<String>? id,
     Value<String>? name,
     Value<RecipeKind>? kind,
     Value<double>? expectedYieldFactor,
     Value<String?>? notes,
     Value<DateTime>? createdAt,
+    Value<String?>? imagePath,
+    Value<int>? rowid,
   }) {
     return RecipesCompanion(
       id: id ?? this.id,
@@ -2669,6 +2909,8 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
       expectedYieldFactor: expectedYieldFactor ?? this.expectedYieldFactor,
       notes: notes ?? this.notes,
       createdAt: createdAt ?? this.createdAt,
+      imagePath: imagePath ?? this.imagePath,
+      rowid: rowid ?? this.rowid,
     );
   }
 
@@ -2676,7 +2918,7 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     if (id.present) {
-      map['id'] = Variable<int>(id.value);
+      map['id'] = Variable<String>(id.value);
     }
     if (name.present) {
       map['name'] = Variable<String>(name.value);
@@ -2697,6 +2939,12 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (imagePath.present) {
+      map['image_path'] = Variable<String>(imagePath.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
     return map;
   }
 
@@ -2708,7 +2956,9 @@ class RecipesCompanion extends UpdateCompanion<Recipe> {
           ..write('kind: $kind, ')
           ..write('expectedYieldFactor: $expectedYieldFactor, ')
           ..write('notes: $notes, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('imagePath: $imagePath, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -2720,15 +2970,25 @@ class $RecipeIngredientsTable extends RecipeIngredients
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $RecipeIngredientsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: newUuid,
+  );
   static const VerificationMeta _recipeIdMeta = const VerificationMeta(
     'recipeId',
   );
   @override
-  late final GeneratedColumn<int> recipeId = GeneratedColumn<int>(
+  late final GeneratedColumn<String> recipeId = GeneratedColumn<String>(
     'recipe_id',
     aliasedName,
     false,
-    type: DriftSqlType.int,
+    type: DriftSqlType.string,
     requiredDuringInsert: true,
     defaultConstraints: GeneratedColumn.constraintIsAlways(
       'REFERENCES recipes (id) ON DELETE CASCADE',
@@ -2738,11 +2998,11 @@ class $RecipeIngredientsTable extends RecipeIngredients
     'ingredientId',
   );
   @override
-  late final GeneratedColumn<int> ingredientId = GeneratedColumn<int>(
+  late final GeneratedColumn<String> ingredientId = GeneratedColumn<String>(
     'ingredient_id',
     aliasedName,
     false,
-    type: DriftSqlType.int,
+    type: DriftSqlType.string,
     requiredDuringInsert: true,
     defaultConstraints: GeneratedColumn.constraintIsAlways(
       'REFERENCES ingredients (id) ON DELETE RESTRICT',
@@ -2758,7 +3018,7 @@ class $RecipeIngredientsTable extends RecipeIngredients
     requiredDuringInsert: true,
   );
   @override
-  List<GeneratedColumn> get $columns => [recipeId, ingredientId, rawG];
+  List<GeneratedColumn> get $columns => [id, recipeId, ingredientId, rawG];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -2771,6 +3031,9 @@ class $RecipeIngredientsTable extends RecipeIngredients
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
     if (data.containsKey('recipe_id')) {
       context.handle(
         _recipeIdMeta,
@@ -2802,17 +3065,25 @@ class $RecipeIngredientsTable extends RecipeIngredients
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {recipeId, ingredientId};
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {recipeId, ingredientId},
+  ];
   @override
   RecipeIngredient map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return RecipeIngredient(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
       recipeId: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
+        DriftSqlType.string,
         data['${effectivePrefix}recipe_id'],
       )!,
       ingredientId: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
+        DriftSqlType.string,
         data['${effectivePrefix}ingredient_id'],
       )!,
       rawG: attachedDatabase.typeMapping.read(
@@ -2830,10 +3101,12 @@ class $RecipeIngredientsTable extends RecipeIngredients
 
 class RecipeIngredient extends DataClass
     implements Insertable<RecipeIngredient> {
-  final int recipeId;
-  final int ingredientId;
+  final String id;
+  final String recipeId;
+  final String ingredientId;
   final double rawG;
   const RecipeIngredient({
+    required this.id,
     required this.recipeId,
     required this.ingredientId,
     required this.rawG,
@@ -2841,14 +3114,16 @@ class RecipeIngredient extends DataClass
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    map['recipe_id'] = Variable<int>(recipeId);
-    map['ingredient_id'] = Variable<int>(ingredientId);
+    map['id'] = Variable<String>(id);
+    map['recipe_id'] = Variable<String>(recipeId);
+    map['ingredient_id'] = Variable<String>(ingredientId);
     map['raw_g'] = Variable<double>(rawG);
     return map;
   }
 
   RecipeIngredientsCompanion toCompanion(bool nullToAbsent) {
     return RecipeIngredientsCompanion(
+      id: Value(id),
       recipeId: Value(recipeId),
       ingredientId: Value(ingredientId),
       rawG: Value(rawG),
@@ -2861,8 +3136,9 @@ class RecipeIngredient extends DataClass
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return RecipeIngredient(
-      recipeId: serializer.fromJson<int>(json['recipeId']),
-      ingredientId: serializer.fromJson<int>(json['ingredientId']),
+      id: serializer.fromJson<String>(json['id']),
+      recipeId: serializer.fromJson<String>(json['recipeId']),
+      ingredientId: serializer.fromJson<String>(json['ingredientId']),
       rawG: serializer.fromJson<double>(json['rawG']),
     );
   }
@@ -2870,20 +3146,27 @@ class RecipeIngredient extends DataClass
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
-      'recipeId': serializer.toJson<int>(recipeId),
-      'ingredientId': serializer.toJson<int>(ingredientId),
+      'id': serializer.toJson<String>(id),
+      'recipeId': serializer.toJson<String>(recipeId),
+      'ingredientId': serializer.toJson<String>(ingredientId),
       'rawG': serializer.toJson<double>(rawG),
     };
   }
 
-  RecipeIngredient copyWith({int? recipeId, int? ingredientId, double? rawG}) =>
-      RecipeIngredient(
-        recipeId: recipeId ?? this.recipeId,
-        ingredientId: ingredientId ?? this.ingredientId,
-        rawG: rawG ?? this.rawG,
-      );
+  RecipeIngredient copyWith({
+    String? id,
+    String? recipeId,
+    String? ingredientId,
+    double? rawG,
+  }) => RecipeIngredient(
+    id: id ?? this.id,
+    recipeId: recipeId ?? this.recipeId,
+    ingredientId: ingredientId ?? this.ingredientId,
+    rawG: rawG ?? this.rawG,
+  );
   RecipeIngredient copyWithCompanion(RecipeIngredientsCompanion data) {
     return RecipeIngredient(
+      id: data.id.present ? data.id.value : this.id,
       recipeId: data.recipeId.present ? data.recipeId.value : this.recipeId,
       ingredientId: data.ingredientId.present
           ? data.ingredientId.value
@@ -2895,6 +3178,7 @@ class RecipeIngredient extends DataClass
   @override
   String toString() {
     return (StringBuffer('RecipeIngredient(')
+          ..write('id: $id, ')
           ..write('recipeId: $recipeId, ')
           ..write('ingredientId: $ingredientId, ')
           ..write('rawG: $rawG')
@@ -2903,42 +3187,48 @@ class RecipeIngredient extends DataClass
   }
 
   @override
-  int get hashCode => Object.hash(recipeId, ingredientId, rawG);
+  int get hashCode => Object.hash(id, recipeId, ingredientId, rawG);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is RecipeIngredient &&
+          other.id == this.id &&
           other.recipeId == this.recipeId &&
           other.ingredientId == this.ingredientId &&
           other.rawG == this.rawG);
 }
 
 class RecipeIngredientsCompanion extends UpdateCompanion<RecipeIngredient> {
-  final Value<int> recipeId;
-  final Value<int> ingredientId;
+  final Value<String> id;
+  final Value<String> recipeId;
+  final Value<String> ingredientId;
   final Value<double> rawG;
   final Value<int> rowid;
   const RecipeIngredientsCompanion({
+    this.id = const Value.absent(),
     this.recipeId = const Value.absent(),
     this.ingredientId = const Value.absent(),
     this.rawG = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   RecipeIngredientsCompanion.insert({
-    required int recipeId,
-    required int ingredientId,
+    this.id = const Value.absent(),
+    required String recipeId,
+    required String ingredientId,
     required double rawG,
     this.rowid = const Value.absent(),
   }) : recipeId = Value(recipeId),
        ingredientId = Value(ingredientId),
        rawG = Value(rawG);
   static Insertable<RecipeIngredient> custom({
-    Expression<int>? recipeId,
-    Expression<int>? ingredientId,
+    Expression<String>? id,
+    Expression<String>? recipeId,
+    Expression<String>? ingredientId,
     Expression<double>? rawG,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
+      if (id != null) 'id': id,
       if (recipeId != null) 'recipe_id': recipeId,
       if (ingredientId != null) 'ingredient_id': ingredientId,
       if (rawG != null) 'raw_g': rawG,
@@ -2947,12 +3237,14 @@ class RecipeIngredientsCompanion extends UpdateCompanion<RecipeIngredient> {
   }
 
   RecipeIngredientsCompanion copyWith({
-    Value<int>? recipeId,
-    Value<int>? ingredientId,
+    Value<String>? id,
+    Value<String>? recipeId,
+    Value<String>? ingredientId,
     Value<double>? rawG,
     Value<int>? rowid,
   }) {
     return RecipeIngredientsCompanion(
+      id: id ?? this.id,
       recipeId: recipeId ?? this.recipeId,
       ingredientId: ingredientId ?? this.ingredientId,
       rawG: rawG ?? this.rawG,
@@ -2963,11 +3255,14 @@ class RecipeIngredientsCompanion extends UpdateCompanion<RecipeIngredient> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
     if (recipeId.present) {
-      map['recipe_id'] = Variable<int>(recipeId.value);
+      map['recipe_id'] = Variable<String>(recipeId.value);
     }
     if (ingredientId.present) {
-      map['ingredient_id'] = Variable<int>(ingredientId.value);
+      map['ingredient_id'] = Variable<String>(ingredientId.value);
     }
     if (rawG.present) {
       map['raw_g'] = Variable<double>(rawG.value);
@@ -2981,6 +3276,7 @@ class RecipeIngredientsCompanion extends UpdateCompanion<RecipeIngredient> {
   @override
   String toString() {
     return (StringBuffer('RecipeIngredientsCompanion(')
+          ..write('id: $id, ')
           ..write('recipeId: $recipeId, ')
           ..write('ingredientId: $ingredientId, ')
           ..write('rawG: $rawG, ')
@@ -2998,26 +3294,23 @@ class $RecipeStepsTable extends RecipeSteps
   $RecipeStepsTable(this.attachedDatabase, [this._alias]);
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
-  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
     'id',
     aliasedName,
     false,
-    hasAutoIncrement: true,
-    type: DriftSqlType.int,
+    type: DriftSqlType.string,
     requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'PRIMARY KEY AUTOINCREMENT',
-    ),
+    clientDefault: newUuid,
   );
   static const VerificationMeta _recipeIdMeta = const VerificationMeta(
     'recipeId',
   );
   @override
-  late final GeneratedColumn<int> recipeId = GeneratedColumn<int>(
+  late final GeneratedColumn<String> recipeId = GeneratedColumn<String>(
     'recipe_id',
     aliasedName,
     false,
-    type: DriftSqlType.int,
+    type: DriftSqlType.string,
     requiredDuringInsert: true,
     defaultConstraints: GeneratedColumn.constraintIsAlways(
       'REFERENCES recipes (id) ON DELETE CASCADE',
@@ -3067,11 +3360,11 @@ class $RecipeStepsTable extends RecipeSteps
   );
   static const VerificationMeta _toolIdMeta = const VerificationMeta('toolId');
   @override
-  late final GeneratedColumn<int> toolId = GeneratedColumn<int>(
+  late final GeneratedColumn<String> toolId = GeneratedColumn<String>(
     'tool_id',
     aliasedName,
     true,
-    type: DriftSqlType.int,
+    type: DriftSqlType.string,
     requiredDuringInsert: false,
     defaultConstraints: GeneratedColumn.constraintIsAlways(
       'REFERENCES tools (id) ON DELETE SET NULL',
@@ -3154,11 +3447,11 @@ class $RecipeStepsTable extends RecipeSteps
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return RecipeStep(
       id: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
+        DriftSqlType.string,
         data['${effectivePrefix}id'],
       )!,
       recipeId: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
+        DriftSqlType.string,
         data['${effectivePrefix}recipe_id'],
       )!,
       position: attachedDatabase.typeMapping.read(
@@ -3178,7 +3471,7 @@ class $RecipeStepsTable extends RecipeSteps
         data['${effectivePrefix}minutes'],
       ),
       toolId: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
+        DriftSqlType.string,
         data['${effectivePrefix}tool_id'],
       ),
     );
@@ -3191,13 +3484,13 @@ class $RecipeStepsTable extends RecipeSteps
 }
 
 class RecipeStep extends DataClass implements Insertable<RecipeStep> {
-  final int id;
-  final int recipeId;
+  final String id;
+  final String recipeId;
   final int position;
   final String technique;
   final int? tempC;
   final int? minutes;
-  final int? toolId;
+  final String? toolId;
   const RecipeStep({
     required this.id,
     required this.recipeId,
@@ -3210,8 +3503,8 @@ class RecipeStep extends DataClass implements Insertable<RecipeStep> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    map['id'] = Variable<int>(id);
-    map['recipe_id'] = Variable<int>(recipeId);
+    map['id'] = Variable<String>(id);
+    map['recipe_id'] = Variable<String>(recipeId);
     map['position'] = Variable<int>(position);
     map['technique'] = Variable<String>(technique);
     if (!nullToAbsent || tempC != null) {
@@ -3221,7 +3514,7 @@ class RecipeStep extends DataClass implements Insertable<RecipeStep> {
       map['minutes'] = Variable<int>(minutes);
     }
     if (!nullToAbsent || toolId != null) {
-      map['tool_id'] = Variable<int>(toolId);
+      map['tool_id'] = Variable<String>(toolId);
     }
     return map;
   }
@@ -3250,37 +3543,37 @@ class RecipeStep extends DataClass implements Insertable<RecipeStep> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return RecipeStep(
-      id: serializer.fromJson<int>(json['id']),
-      recipeId: serializer.fromJson<int>(json['recipeId']),
+      id: serializer.fromJson<String>(json['id']),
+      recipeId: serializer.fromJson<String>(json['recipeId']),
       position: serializer.fromJson<int>(json['position']),
       technique: serializer.fromJson<String>(json['technique']),
       tempC: serializer.fromJson<int?>(json['tempC']),
       minutes: serializer.fromJson<int?>(json['minutes']),
-      toolId: serializer.fromJson<int?>(json['toolId']),
+      toolId: serializer.fromJson<String?>(json['toolId']),
     );
   }
   @override
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
-      'id': serializer.toJson<int>(id),
-      'recipeId': serializer.toJson<int>(recipeId),
+      'id': serializer.toJson<String>(id),
+      'recipeId': serializer.toJson<String>(recipeId),
       'position': serializer.toJson<int>(position),
       'technique': serializer.toJson<String>(technique),
       'tempC': serializer.toJson<int?>(tempC),
       'minutes': serializer.toJson<int?>(minutes),
-      'toolId': serializer.toJson<int?>(toolId),
+      'toolId': serializer.toJson<String?>(toolId),
     };
   }
 
   RecipeStep copyWith({
-    int? id,
-    int? recipeId,
+    String? id,
+    String? recipeId,
     int? position,
     String? technique,
     Value<int?> tempC = const Value.absent(),
     Value<int?> minutes = const Value.absent(),
-    Value<int?> toolId = const Value.absent(),
+    Value<String?> toolId = const Value.absent(),
   }) => RecipeStep(
     id: id ?? this.id,
     recipeId: recipeId ?? this.recipeId,
@@ -3333,13 +3626,14 @@ class RecipeStep extends DataClass implements Insertable<RecipeStep> {
 }
 
 class RecipeStepsCompanion extends UpdateCompanion<RecipeStep> {
-  final Value<int> id;
-  final Value<int> recipeId;
+  final Value<String> id;
+  final Value<String> recipeId;
   final Value<int> position;
   final Value<String> technique;
   final Value<int?> tempC;
   final Value<int?> minutes;
-  final Value<int?> toolId;
+  final Value<String?> toolId;
+  final Value<int> rowid;
   const RecipeStepsCompanion({
     this.id = const Value.absent(),
     this.recipeId = const Value.absent(),
@@ -3348,26 +3642,29 @@ class RecipeStepsCompanion extends UpdateCompanion<RecipeStep> {
     this.tempC = const Value.absent(),
     this.minutes = const Value.absent(),
     this.toolId = const Value.absent(),
+    this.rowid = const Value.absent(),
   });
   RecipeStepsCompanion.insert({
     this.id = const Value.absent(),
-    required int recipeId,
+    required String recipeId,
     required int position,
     required String technique,
     this.tempC = const Value.absent(),
     this.minutes = const Value.absent(),
     this.toolId = const Value.absent(),
+    this.rowid = const Value.absent(),
   }) : recipeId = Value(recipeId),
        position = Value(position),
        technique = Value(technique);
   static Insertable<RecipeStep> custom({
-    Expression<int>? id,
-    Expression<int>? recipeId,
+    Expression<String>? id,
+    Expression<String>? recipeId,
     Expression<int>? position,
     Expression<String>? technique,
     Expression<int>? tempC,
     Expression<int>? minutes,
-    Expression<int>? toolId,
+    Expression<String>? toolId,
+    Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -3377,17 +3674,19 @@ class RecipeStepsCompanion extends UpdateCompanion<RecipeStep> {
       if (tempC != null) 'temp_c': tempC,
       if (minutes != null) 'minutes': minutes,
       if (toolId != null) 'tool_id': toolId,
+      if (rowid != null) 'rowid': rowid,
     });
   }
 
   RecipeStepsCompanion copyWith({
-    Value<int>? id,
-    Value<int>? recipeId,
+    Value<String>? id,
+    Value<String>? recipeId,
     Value<int>? position,
     Value<String>? technique,
     Value<int?>? tempC,
     Value<int?>? minutes,
-    Value<int?>? toolId,
+    Value<String?>? toolId,
+    Value<int>? rowid,
   }) {
     return RecipeStepsCompanion(
       id: id ?? this.id,
@@ -3397,6 +3696,7 @@ class RecipeStepsCompanion extends UpdateCompanion<RecipeStep> {
       tempC: tempC ?? this.tempC,
       minutes: minutes ?? this.minutes,
       toolId: toolId ?? this.toolId,
+      rowid: rowid ?? this.rowid,
     );
   }
 
@@ -3404,10 +3704,10 @@ class RecipeStepsCompanion extends UpdateCompanion<RecipeStep> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     if (id.present) {
-      map['id'] = Variable<int>(id.value);
+      map['id'] = Variable<String>(id.value);
     }
     if (recipeId.present) {
-      map['recipe_id'] = Variable<int>(recipeId.value);
+      map['recipe_id'] = Variable<String>(recipeId.value);
     }
     if (position.present) {
       map['position'] = Variable<int>(position.value);
@@ -3422,7 +3722,10 @@ class RecipeStepsCompanion extends UpdateCompanion<RecipeStep> {
       map['minutes'] = Variable<int>(minutes.value);
     }
     if (toolId.present) {
-      map['tool_id'] = Variable<int>(toolId.value);
+      map['tool_id'] = Variable<String>(toolId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
     }
     return map;
   }
@@ -3436,7 +3739,8 @@ class RecipeStepsCompanion extends UpdateCompanion<RecipeStep> {
           ..write('technique: $technique, ')
           ..write('tempC: $tempC, ')
           ..write('minutes: $minutes, ')
-          ..write('toolId: $toolId')
+          ..write('toolId: $toolId, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -3448,15 +3752,25 @@ class $RecipeToolsTable extends RecipeTools
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $RecipeToolsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: newUuid,
+  );
   static const VerificationMeta _recipeIdMeta = const VerificationMeta(
     'recipeId',
   );
   @override
-  late final GeneratedColumn<int> recipeId = GeneratedColumn<int>(
+  late final GeneratedColumn<String> recipeId = GeneratedColumn<String>(
     'recipe_id',
     aliasedName,
     false,
-    type: DriftSqlType.int,
+    type: DriftSqlType.string,
     requiredDuringInsert: true,
     defaultConstraints: GeneratedColumn.constraintIsAlways(
       'REFERENCES recipes (id) ON DELETE CASCADE',
@@ -3464,18 +3778,18 @@ class $RecipeToolsTable extends RecipeTools
   );
   static const VerificationMeta _toolIdMeta = const VerificationMeta('toolId');
   @override
-  late final GeneratedColumn<int> toolId = GeneratedColumn<int>(
+  late final GeneratedColumn<String> toolId = GeneratedColumn<String>(
     'tool_id',
     aliasedName,
     false,
-    type: DriftSqlType.int,
+    type: DriftSqlType.string,
     requiredDuringInsert: true,
     defaultConstraints: GeneratedColumn.constraintIsAlways(
       'REFERENCES tools (id) ON DELETE CASCADE',
     ),
   );
   @override
-  List<GeneratedColumn> get $columns => [recipeId, toolId];
+  List<GeneratedColumn> get $columns => [id, recipeId, toolId];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -3488,6 +3802,9 @@ class $RecipeToolsTable extends RecipeTools
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
     if (data.containsKey('recipe_id')) {
       context.handle(
         _recipeIdMeta,
@@ -3508,17 +3825,25 @@ class $RecipeToolsTable extends RecipeTools
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {recipeId, toolId};
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {recipeId, toolId},
+  ];
   @override
   RecipeTool map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return RecipeTool(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
       recipeId: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
+        DriftSqlType.string,
         data['${effectivePrefix}recipe_id'],
       )!,
       toolId: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
+        DriftSqlType.string,
         data['${effectivePrefix}tool_id'],
       )!,
     );
@@ -3531,19 +3856,26 @@ class $RecipeToolsTable extends RecipeTools
 }
 
 class RecipeTool extends DataClass implements Insertable<RecipeTool> {
-  final int recipeId;
-  final int toolId;
-  const RecipeTool({required this.recipeId, required this.toolId});
+  final String id;
+  final String recipeId;
+  final String toolId;
+  const RecipeTool({
+    required this.id,
+    required this.recipeId,
+    required this.toolId,
+  });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    map['recipe_id'] = Variable<int>(recipeId);
-    map['tool_id'] = Variable<int>(toolId);
+    map['id'] = Variable<String>(id);
+    map['recipe_id'] = Variable<String>(recipeId);
+    map['tool_id'] = Variable<String>(toolId);
     return map;
   }
 
   RecipeToolsCompanion toCompanion(bool nullToAbsent) {
     return RecipeToolsCompanion(
+      id: Value(id),
       recipeId: Value(recipeId),
       toolId: Value(toolId),
     );
@@ -3555,25 +3887,30 @@ class RecipeTool extends DataClass implements Insertable<RecipeTool> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return RecipeTool(
-      recipeId: serializer.fromJson<int>(json['recipeId']),
-      toolId: serializer.fromJson<int>(json['toolId']),
+      id: serializer.fromJson<String>(json['id']),
+      recipeId: serializer.fromJson<String>(json['recipeId']),
+      toolId: serializer.fromJson<String>(json['toolId']),
     );
   }
   @override
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
-      'recipeId': serializer.toJson<int>(recipeId),
-      'toolId': serializer.toJson<int>(toolId),
+      'id': serializer.toJson<String>(id),
+      'recipeId': serializer.toJson<String>(recipeId),
+      'toolId': serializer.toJson<String>(toolId),
     };
   }
 
-  RecipeTool copyWith({int? recipeId, int? toolId}) => RecipeTool(
-    recipeId: recipeId ?? this.recipeId,
-    toolId: toolId ?? this.toolId,
-  );
+  RecipeTool copyWith({String? id, String? recipeId, String? toolId}) =>
+      RecipeTool(
+        id: id ?? this.id,
+        recipeId: recipeId ?? this.recipeId,
+        toolId: toolId ?? this.toolId,
+      );
   RecipeTool copyWithCompanion(RecipeToolsCompanion data) {
     return RecipeTool(
+      id: data.id.present ? data.id.value : this.id,
       recipeId: data.recipeId.present ? data.recipeId.value : this.recipeId,
       toolId: data.toolId.present ? data.toolId.value : this.toolId,
     );
@@ -3582,6 +3919,7 @@ class RecipeTool extends DataClass implements Insertable<RecipeTool> {
   @override
   String toString() {
     return (StringBuffer('RecipeTool(')
+          ..write('id: $id, ')
           ..write('recipeId: $recipeId, ')
           ..write('toolId: $toolId')
           ..write(')'))
@@ -3589,36 +3927,42 @@ class RecipeTool extends DataClass implements Insertable<RecipeTool> {
   }
 
   @override
-  int get hashCode => Object.hash(recipeId, toolId);
+  int get hashCode => Object.hash(id, recipeId, toolId);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is RecipeTool &&
+          other.id == this.id &&
           other.recipeId == this.recipeId &&
           other.toolId == this.toolId);
 }
 
 class RecipeToolsCompanion extends UpdateCompanion<RecipeTool> {
-  final Value<int> recipeId;
-  final Value<int> toolId;
+  final Value<String> id;
+  final Value<String> recipeId;
+  final Value<String> toolId;
   final Value<int> rowid;
   const RecipeToolsCompanion({
+    this.id = const Value.absent(),
     this.recipeId = const Value.absent(),
     this.toolId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   RecipeToolsCompanion.insert({
-    required int recipeId,
-    required int toolId,
+    this.id = const Value.absent(),
+    required String recipeId,
+    required String toolId,
     this.rowid = const Value.absent(),
   }) : recipeId = Value(recipeId),
        toolId = Value(toolId);
   static Insertable<RecipeTool> custom({
-    Expression<int>? recipeId,
-    Expression<int>? toolId,
+    Expression<String>? id,
+    Expression<String>? recipeId,
+    Expression<String>? toolId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
+      if (id != null) 'id': id,
       if (recipeId != null) 'recipe_id': recipeId,
       if (toolId != null) 'tool_id': toolId,
       if (rowid != null) 'rowid': rowid,
@@ -3626,11 +3970,13 @@ class RecipeToolsCompanion extends UpdateCompanion<RecipeTool> {
   }
 
   RecipeToolsCompanion copyWith({
-    Value<int>? recipeId,
-    Value<int>? toolId,
+    Value<String>? id,
+    Value<String>? recipeId,
+    Value<String>? toolId,
     Value<int>? rowid,
   }) {
     return RecipeToolsCompanion(
+      id: id ?? this.id,
       recipeId: recipeId ?? this.recipeId,
       toolId: toolId ?? this.toolId,
       rowid: rowid ?? this.rowid,
@@ -3640,11 +3986,14 @@ class RecipeToolsCompanion extends UpdateCompanion<RecipeTool> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
     if (recipeId.present) {
-      map['recipe_id'] = Variable<int>(recipeId.value);
+      map['recipe_id'] = Variable<String>(recipeId.value);
     }
     if (toolId.present) {
-      map['tool_id'] = Variable<int>(toolId.value);
+      map['tool_id'] = Variable<String>(toolId.value);
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -3655,6 +4004,7 @@ class RecipeToolsCompanion extends UpdateCompanion<RecipeTool> {
   @override
   String toString() {
     return (StringBuffer('RecipeToolsCompanion(')
+          ..write('id: $id, ')
           ..write('recipeId: $recipeId, ')
           ..write('toolId: $toolId, ')
           ..write('rowid: $rowid')
@@ -3671,16 +4021,13 @@ class $BatchSessionsTable extends BatchSessions
   $BatchSessionsTable(this.attachedDatabase, [this._alias]);
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
-  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
     'id',
     aliasedName,
     false,
-    hasAutoIncrement: true,
-    type: DriftSqlType.int,
+    type: DriftSqlType.string,
     requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'PRIMARY KEY AUTOINCREMENT',
-    ),
+    clientDefault: newUuid,
   );
   static const VerificationMeta _cookedOnMeta = const VerificationMeta(
     'cookedOn',
@@ -3766,7 +4113,7 @@ class $BatchSessionsTable extends BatchSessions
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return BatchSession(
       id: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
+        DriftSqlType.string,
         data['${effectivePrefix}id'],
       )!,
       cookedOn: attachedDatabase.typeMapping.read(
@@ -3791,7 +4138,7 @@ class $BatchSessionsTable extends BatchSessions
 }
 
 class BatchSession extends DataClass implements Insertable<BatchSession> {
-  final int id;
+  final String id;
   final DateTime cookedOn;
   final DateTime coversFrom;
   final DateTime coversTo;
@@ -3804,7 +4151,7 @@ class BatchSession extends DataClass implements Insertable<BatchSession> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    map['id'] = Variable<int>(id);
+    map['id'] = Variable<String>(id);
     map['cooked_on'] = Variable<DateTime>(cookedOn);
     map['covers_from'] = Variable<DateTime>(coversFrom);
     map['covers_to'] = Variable<DateTime>(coversTo);
@@ -3826,7 +4173,7 @@ class BatchSession extends DataClass implements Insertable<BatchSession> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return BatchSession(
-      id: serializer.fromJson<int>(json['id']),
+      id: serializer.fromJson<String>(json['id']),
       cookedOn: serializer.fromJson<DateTime>(json['cookedOn']),
       coversFrom: serializer.fromJson<DateTime>(json['coversFrom']),
       coversTo: serializer.fromJson<DateTime>(json['coversTo']),
@@ -3836,7 +4183,7 @@ class BatchSession extends DataClass implements Insertable<BatchSession> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
-      'id': serializer.toJson<int>(id),
+      'id': serializer.toJson<String>(id),
       'cookedOn': serializer.toJson<DateTime>(cookedOn),
       'coversFrom': serializer.toJson<DateTime>(coversFrom),
       'coversTo': serializer.toJson<DateTime>(coversTo),
@@ -3844,7 +4191,7 @@ class BatchSession extends DataClass implements Insertable<BatchSession> {
   }
 
   BatchSession copyWith({
-    int? id,
+    String? id,
     DateTime? cookedOn,
     DateTime? coversFrom,
     DateTime? coversTo,
@@ -3889,49 +4236,56 @@ class BatchSession extends DataClass implements Insertable<BatchSession> {
 }
 
 class BatchSessionsCompanion extends UpdateCompanion<BatchSession> {
-  final Value<int> id;
+  final Value<String> id;
   final Value<DateTime> cookedOn;
   final Value<DateTime> coversFrom;
   final Value<DateTime> coversTo;
+  final Value<int> rowid;
   const BatchSessionsCompanion({
     this.id = const Value.absent(),
     this.cookedOn = const Value.absent(),
     this.coversFrom = const Value.absent(),
     this.coversTo = const Value.absent(),
+    this.rowid = const Value.absent(),
   });
   BatchSessionsCompanion.insert({
     this.id = const Value.absent(),
     required DateTime cookedOn,
     required DateTime coversFrom,
     required DateTime coversTo,
+    this.rowid = const Value.absent(),
   }) : cookedOn = Value(cookedOn),
        coversFrom = Value(coversFrom),
        coversTo = Value(coversTo);
   static Insertable<BatchSession> custom({
-    Expression<int>? id,
+    Expression<String>? id,
     Expression<DateTime>? cookedOn,
     Expression<DateTime>? coversFrom,
     Expression<DateTime>? coversTo,
+    Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (cookedOn != null) 'cooked_on': cookedOn,
       if (coversFrom != null) 'covers_from': coversFrom,
       if (coversTo != null) 'covers_to': coversTo,
+      if (rowid != null) 'rowid': rowid,
     });
   }
 
   BatchSessionsCompanion copyWith({
-    Value<int>? id,
+    Value<String>? id,
     Value<DateTime>? cookedOn,
     Value<DateTime>? coversFrom,
     Value<DateTime>? coversTo,
+    Value<int>? rowid,
   }) {
     return BatchSessionsCompanion(
       id: id ?? this.id,
       cookedOn: cookedOn ?? this.cookedOn,
       coversFrom: coversFrom ?? this.coversFrom,
       coversTo: coversTo ?? this.coversTo,
+      rowid: rowid ?? this.rowid,
     );
   }
 
@@ -3939,7 +4293,7 @@ class BatchSessionsCompanion extends UpdateCompanion<BatchSession> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     if (id.present) {
-      map['id'] = Variable<int>(id.value);
+      map['id'] = Variable<String>(id.value);
     }
     if (cookedOn.present) {
       map['cooked_on'] = Variable<DateTime>(cookedOn.value);
@@ -3950,6 +4304,9 @@ class BatchSessionsCompanion extends UpdateCompanion<BatchSession> {
     if (coversTo.present) {
       map['covers_to'] = Variable<DateTime>(coversTo.value);
     }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
     return map;
   }
 
@@ -3959,7 +4316,8 @@ class BatchSessionsCompanion extends UpdateCompanion<BatchSession> {
           ..write('id: $id, ')
           ..write('cookedOn: $cookedOn, ')
           ..write('coversFrom: $coversFrom, ')
-          ..write('coversTo: $coversTo')
+          ..write('coversTo: $coversTo, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -3973,26 +4331,23 @@ class $BatchItemsTable extends BatchItems
   $BatchItemsTable(this.attachedDatabase, [this._alias]);
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
-  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
     'id',
     aliasedName,
     false,
-    hasAutoIncrement: true,
-    type: DriftSqlType.int,
+    type: DriftSqlType.string,
     requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'PRIMARY KEY AUTOINCREMENT',
-    ),
+    clientDefault: newUuid,
   );
   static const VerificationMeta _batchSessionIdMeta = const VerificationMeta(
     'batchSessionId',
   );
   @override
-  late final GeneratedColumn<int> batchSessionId = GeneratedColumn<int>(
+  late final GeneratedColumn<String> batchSessionId = GeneratedColumn<String>(
     'batch_session_id',
     aliasedName,
     false,
-    type: DriftSqlType.int,
+    type: DriftSqlType.string,
     requiredDuringInsert: true,
     defaultConstraints: GeneratedColumn.constraintIsAlways(
       'REFERENCES batch_sessions (id) ON DELETE CASCADE',
@@ -4002,11 +4357,11 @@ class $BatchItemsTable extends BatchItems
     'recipeId',
   );
   @override
-  late final GeneratedColumn<int> recipeId = GeneratedColumn<int>(
+  late final GeneratedColumn<String> recipeId = GeneratedColumn<String>(
     'recipe_id',
     aliasedName,
     false,
-    type: DriftSqlType.int,
+    type: DriftSqlType.string,
     requiredDuringInsert: true,
     defaultConstraints: GeneratedColumn.constraintIsAlways(
       'REFERENCES recipes (id) ON DELETE RESTRICT',
@@ -4105,15 +4460,15 @@ class $BatchItemsTable extends BatchItems
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return BatchItem(
       id: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
+        DriftSqlType.string,
         data['${effectivePrefix}id'],
       )!,
       batchSessionId: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
+        DriftSqlType.string,
         data['${effectivePrefix}batch_session_id'],
       )!,
       recipeId: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
+        DriftSqlType.string,
         data['${effectivePrefix}recipe_id'],
       )!,
       rawTotalG: attachedDatabase.typeMapping.read(
@@ -4134,9 +4489,9 @@ class $BatchItemsTable extends BatchItems
 }
 
 class BatchItem extends DataClass implements Insertable<BatchItem> {
-  final int id;
-  final int batchSessionId;
-  final int recipeId;
+  final String id;
+  final String batchSessionId;
+  final String recipeId;
   final double rawTotalG;
   final double cookedTotalG;
   const BatchItem({
@@ -4149,9 +4504,9 @@ class BatchItem extends DataClass implements Insertable<BatchItem> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    map['id'] = Variable<int>(id);
-    map['batch_session_id'] = Variable<int>(batchSessionId);
-    map['recipe_id'] = Variable<int>(recipeId);
+    map['id'] = Variable<String>(id);
+    map['batch_session_id'] = Variable<String>(batchSessionId);
+    map['recipe_id'] = Variable<String>(recipeId);
     map['raw_total_g'] = Variable<double>(rawTotalG);
     map['cooked_total_g'] = Variable<double>(cookedTotalG);
     return map;
@@ -4173,9 +4528,9 @@ class BatchItem extends DataClass implements Insertable<BatchItem> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return BatchItem(
-      id: serializer.fromJson<int>(json['id']),
-      batchSessionId: serializer.fromJson<int>(json['batchSessionId']),
-      recipeId: serializer.fromJson<int>(json['recipeId']),
+      id: serializer.fromJson<String>(json['id']),
+      batchSessionId: serializer.fromJson<String>(json['batchSessionId']),
+      recipeId: serializer.fromJson<String>(json['recipeId']),
       rawTotalG: serializer.fromJson<double>(json['rawTotalG']),
       cookedTotalG: serializer.fromJson<double>(json['cookedTotalG']),
     );
@@ -4184,18 +4539,18 @@ class BatchItem extends DataClass implements Insertable<BatchItem> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
-      'id': serializer.toJson<int>(id),
-      'batchSessionId': serializer.toJson<int>(batchSessionId),
-      'recipeId': serializer.toJson<int>(recipeId),
+      'id': serializer.toJson<String>(id),
+      'batchSessionId': serializer.toJson<String>(batchSessionId),
+      'recipeId': serializer.toJson<String>(recipeId),
       'rawTotalG': serializer.toJson<double>(rawTotalG),
       'cookedTotalG': serializer.toJson<double>(cookedTotalG),
     };
   }
 
   BatchItem copyWith({
-    int? id,
-    int? batchSessionId,
-    int? recipeId,
+    String? id,
+    String? batchSessionId,
+    String? recipeId,
     double? rawTotalG,
     double? cookedTotalG,
   }) => BatchItem(
@@ -4246,34 +4601,38 @@ class BatchItem extends DataClass implements Insertable<BatchItem> {
 }
 
 class BatchItemsCompanion extends UpdateCompanion<BatchItem> {
-  final Value<int> id;
-  final Value<int> batchSessionId;
-  final Value<int> recipeId;
+  final Value<String> id;
+  final Value<String> batchSessionId;
+  final Value<String> recipeId;
   final Value<double> rawTotalG;
   final Value<double> cookedTotalG;
+  final Value<int> rowid;
   const BatchItemsCompanion({
     this.id = const Value.absent(),
     this.batchSessionId = const Value.absent(),
     this.recipeId = const Value.absent(),
     this.rawTotalG = const Value.absent(),
     this.cookedTotalG = const Value.absent(),
+    this.rowid = const Value.absent(),
   });
   BatchItemsCompanion.insert({
     this.id = const Value.absent(),
-    required int batchSessionId,
-    required int recipeId,
+    required String batchSessionId,
+    required String recipeId,
     required double rawTotalG,
     required double cookedTotalG,
+    this.rowid = const Value.absent(),
   }) : batchSessionId = Value(batchSessionId),
        recipeId = Value(recipeId),
        rawTotalG = Value(rawTotalG),
        cookedTotalG = Value(cookedTotalG);
   static Insertable<BatchItem> custom({
-    Expression<int>? id,
-    Expression<int>? batchSessionId,
-    Expression<int>? recipeId,
+    Expression<String>? id,
+    Expression<String>? batchSessionId,
+    Expression<String>? recipeId,
     Expression<double>? rawTotalG,
     Expression<double>? cookedTotalG,
+    Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -4281,15 +4640,17 @@ class BatchItemsCompanion extends UpdateCompanion<BatchItem> {
       if (recipeId != null) 'recipe_id': recipeId,
       if (rawTotalG != null) 'raw_total_g': rawTotalG,
       if (cookedTotalG != null) 'cooked_total_g': cookedTotalG,
+      if (rowid != null) 'rowid': rowid,
     });
   }
 
   BatchItemsCompanion copyWith({
-    Value<int>? id,
-    Value<int>? batchSessionId,
-    Value<int>? recipeId,
+    Value<String>? id,
+    Value<String>? batchSessionId,
+    Value<String>? recipeId,
     Value<double>? rawTotalG,
     Value<double>? cookedTotalG,
+    Value<int>? rowid,
   }) {
     return BatchItemsCompanion(
       id: id ?? this.id,
@@ -4297,6 +4658,7 @@ class BatchItemsCompanion extends UpdateCompanion<BatchItem> {
       recipeId: recipeId ?? this.recipeId,
       rawTotalG: rawTotalG ?? this.rawTotalG,
       cookedTotalG: cookedTotalG ?? this.cookedTotalG,
+      rowid: rowid ?? this.rowid,
     );
   }
 
@@ -4304,19 +4666,22 @@ class BatchItemsCompanion extends UpdateCompanion<BatchItem> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     if (id.present) {
-      map['id'] = Variable<int>(id.value);
+      map['id'] = Variable<String>(id.value);
     }
     if (batchSessionId.present) {
-      map['batch_session_id'] = Variable<int>(batchSessionId.value);
+      map['batch_session_id'] = Variable<String>(batchSessionId.value);
     }
     if (recipeId.present) {
-      map['recipe_id'] = Variable<int>(recipeId.value);
+      map['recipe_id'] = Variable<String>(recipeId.value);
     }
     if (rawTotalG.present) {
       map['raw_total_g'] = Variable<double>(rawTotalG.value);
     }
     if (cookedTotalG.present) {
       map['cooked_total_g'] = Variable<double>(cookedTotalG.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
     }
     return map;
   }
@@ -4328,7 +4693,8 @@ class BatchItemsCompanion extends UpdateCompanion<BatchItem> {
           ..write('batchSessionId: $batchSessionId, ')
           ..write('recipeId: $recipeId, ')
           ..write('rawTotalG: $rawTotalG, ')
-          ..write('cookedTotalG: $cookedTotalG')
+          ..write('cookedTotalG: $cookedTotalG, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -4341,16 +4707,13 @@ class $MealLogsTable extends MealLogs with TableInfo<$MealLogsTable, MealLog> {
   $MealLogsTable(this.attachedDatabase, [this._alias]);
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
-  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
     'id',
     aliasedName,
     false,
-    hasAutoIncrement: true,
-    type: DriftSqlType.int,
+    type: DriftSqlType.string,
     requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'PRIMARY KEY AUTOINCREMENT',
-    ),
+    clientDefault: newUuid,
   );
   static const VerificationMeta _dateMeta = const VerificationMeta('date');
   @override
@@ -4427,7 +4790,7 @@ class $MealLogsTable extends MealLogs with TableInfo<$MealLogsTable, MealLog> {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return MealLog(
       id: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
+        DriftSqlType.string,
         data['${effectivePrefix}id'],
       )!,
       date: attachedDatabase.typeMapping.read(
@@ -4457,7 +4820,7 @@ class $MealLogsTable extends MealLogs with TableInfo<$MealLogsTable, MealLog> {
 }
 
 class MealLog extends DataClass implements Insertable<MealLog> {
-  final int id;
+  final String id;
 
   /// Local midnight of the calendar day (see `dateOnly`).
   final DateTime date;
@@ -4474,7 +4837,7 @@ class MealLog extends DataClass implements Insertable<MealLog> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    map['id'] = Variable<int>(id);
+    map['id'] = Variable<String>(id);
     map['date'] = Variable<DateTime>(date);
     map['slot'] = Variable<int>(slot);
     {
@@ -4500,7 +4863,7 @@ class MealLog extends DataClass implements Insertable<MealLog> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return MealLog(
-      id: serializer.fromJson<int>(json['id']),
+      id: serializer.fromJson<String>(json['id']),
       date: serializer.fromJson<DateTime>(json['date']),
       slot: serializer.fromJson<int>(json['slot']),
       dayType: $MealLogsTable.$converterdayType.fromJson(
@@ -4512,7 +4875,7 @@ class MealLog extends DataClass implements Insertable<MealLog> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
-      'id': serializer.toJson<int>(id),
+      'id': serializer.toJson<String>(id),
       'date': serializer.toJson<DateTime>(date),
       'slot': serializer.toJson<int>(slot),
       'dayType': serializer.toJson<String>(
@@ -4521,7 +4884,7 @@ class MealLog extends DataClass implements Insertable<MealLog> {
     };
   }
 
-  MealLog copyWith({int? id, DateTime? date, int? slot, DayType? dayType}) =>
+  MealLog copyWith({String? id, DateTime? date, int? slot, DayType? dayType}) =>
       MealLog(
         id: id ?? this.id,
         date: date ?? this.date,
@@ -4561,49 +4924,56 @@ class MealLog extends DataClass implements Insertable<MealLog> {
 }
 
 class MealLogsCompanion extends UpdateCompanion<MealLog> {
-  final Value<int> id;
+  final Value<String> id;
   final Value<DateTime> date;
   final Value<int> slot;
   final Value<DayType> dayType;
+  final Value<int> rowid;
   const MealLogsCompanion({
     this.id = const Value.absent(),
     this.date = const Value.absent(),
     this.slot = const Value.absent(),
     this.dayType = const Value.absent(),
+    this.rowid = const Value.absent(),
   });
   MealLogsCompanion.insert({
     this.id = const Value.absent(),
     required DateTime date,
     required int slot,
     required DayType dayType,
+    this.rowid = const Value.absent(),
   }) : date = Value(date),
        slot = Value(slot),
        dayType = Value(dayType);
   static Insertable<MealLog> custom({
-    Expression<int>? id,
+    Expression<String>? id,
     Expression<DateTime>? date,
     Expression<int>? slot,
     Expression<String>? dayType,
+    Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (date != null) 'date': date,
       if (slot != null) 'slot': slot,
       if (dayType != null) 'day_type': dayType,
+      if (rowid != null) 'rowid': rowid,
     });
   }
 
   MealLogsCompanion copyWith({
-    Value<int>? id,
+    Value<String>? id,
     Value<DateTime>? date,
     Value<int>? slot,
     Value<DayType>? dayType,
+    Value<int>? rowid,
   }) {
     return MealLogsCompanion(
       id: id ?? this.id,
       date: date ?? this.date,
       slot: slot ?? this.slot,
       dayType: dayType ?? this.dayType,
+      rowid: rowid ?? this.rowid,
     );
   }
 
@@ -4611,7 +4981,7 @@ class MealLogsCompanion extends UpdateCompanion<MealLog> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     if (id.present) {
-      map['id'] = Variable<int>(id.value);
+      map['id'] = Variable<String>(id.value);
     }
     if (date.present) {
       map['date'] = Variable<DateTime>(date.value);
@@ -4624,6 +4994,9 @@ class MealLogsCompanion extends UpdateCompanion<MealLog> {
         $MealLogsTable.$converterdayType.toSql(dayType.value),
       );
     }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
     return map;
   }
 
@@ -4633,7 +5006,8 @@ class MealLogsCompanion extends UpdateCompanion<MealLog> {
           ..write('id: $id, ')
           ..write('date: $date, ')
           ..write('slot: $slot, ')
-          ..write('dayType: $dayType')
+          ..write('dayType: $dayType, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -4647,26 +5021,23 @@ class $MealComponentsTable extends MealComponents
   $MealComponentsTable(this.attachedDatabase, [this._alias]);
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
-  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
     'id',
     aliasedName,
     false,
-    hasAutoIncrement: true,
-    type: DriftSqlType.int,
+    type: DriftSqlType.string,
     requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'PRIMARY KEY AUTOINCREMENT',
-    ),
+    clientDefault: newUuid,
   );
   static const VerificationMeta _mealLogIdMeta = const VerificationMeta(
     'mealLogId',
   );
   @override
-  late final GeneratedColumn<int> mealLogId = GeneratedColumn<int>(
+  late final GeneratedColumn<String> mealLogId = GeneratedColumn<String>(
     'meal_log_id',
     aliasedName,
     false,
-    type: DriftSqlType.int,
+    type: DriftSqlType.string,
     requiredDuringInsert: true,
     defaultConstraints: GeneratedColumn.constraintIsAlways(
       'REFERENCES meal_logs (id) ON DELETE CASCADE',
@@ -4676,11 +5047,11 @@ class $MealComponentsTable extends MealComponents
     'batchItemId',
   );
   @override
-  late final GeneratedColumn<int> batchItemId = GeneratedColumn<int>(
+  late final GeneratedColumn<String> batchItemId = GeneratedColumn<String>(
     'batch_item_id',
     aliasedName,
     true,
-    type: DriftSqlType.int,
+    type: DriftSqlType.string,
     requiredDuringInsert: false,
     defaultConstraints: GeneratedColumn.constraintIsAlways(
       'REFERENCES batch_items (id) ON DELETE RESTRICT',
@@ -4690,11 +5061,11 @@ class $MealComponentsTable extends MealComponents
     'ingredientId',
   );
   @override
-  late final GeneratedColumn<int> ingredientId = GeneratedColumn<int>(
+  late final GeneratedColumn<String> ingredientId = GeneratedColumn<String>(
     'ingredient_id',
     aliasedName,
     true,
-    type: DriftSqlType.int,
+    type: DriftSqlType.string,
     requiredDuringInsert: false,
     defaultConstraints: GeneratedColumn.constraintIsAlways(
       'REFERENCES ingredients (id) ON DELETE RESTRICT',
@@ -4776,19 +5147,19 @@ class $MealComponentsTable extends MealComponents
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return MealComponent(
       id: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
+        DriftSqlType.string,
         data['${effectivePrefix}id'],
       )!,
       mealLogId: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
+        DriftSqlType.string,
         data['${effectivePrefix}meal_log_id'],
       )!,
       batchItemId: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
+        DriftSqlType.string,
         data['${effectivePrefix}batch_item_id'],
       ),
       ingredientId: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
+        DriftSqlType.string,
         data['${effectivePrefix}ingredient_id'],
       ),
       grams: attachedDatabase.typeMapping.read(
@@ -4805,10 +5176,10 @@ class $MealComponentsTable extends MealComponents
 }
 
 class MealComponent extends DataClass implements Insertable<MealComponent> {
-  final int id;
-  final int mealLogId;
-  final int? batchItemId;
-  final int? ingredientId;
+  final String id;
+  final String mealLogId;
+  final String? batchItemId;
+  final String? ingredientId;
   final double grams;
   const MealComponent({
     required this.id,
@@ -4820,13 +5191,13 @@ class MealComponent extends DataClass implements Insertable<MealComponent> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    map['id'] = Variable<int>(id);
-    map['meal_log_id'] = Variable<int>(mealLogId);
+    map['id'] = Variable<String>(id);
+    map['meal_log_id'] = Variable<String>(mealLogId);
     if (!nullToAbsent || batchItemId != null) {
-      map['batch_item_id'] = Variable<int>(batchItemId);
+      map['batch_item_id'] = Variable<String>(batchItemId);
     }
     if (!nullToAbsent || ingredientId != null) {
-      map['ingredient_id'] = Variable<int>(ingredientId);
+      map['ingredient_id'] = Variable<String>(ingredientId);
     }
     map['grams'] = Variable<double>(grams);
     return map;
@@ -4852,10 +5223,10 @@ class MealComponent extends DataClass implements Insertable<MealComponent> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return MealComponent(
-      id: serializer.fromJson<int>(json['id']),
-      mealLogId: serializer.fromJson<int>(json['mealLogId']),
-      batchItemId: serializer.fromJson<int?>(json['batchItemId']),
-      ingredientId: serializer.fromJson<int?>(json['ingredientId']),
+      id: serializer.fromJson<String>(json['id']),
+      mealLogId: serializer.fromJson<String>(json['mealLogId']),
+      batchItemId: serializer.fromJson<String?>(json['batchItemId']),
+      ingredientId: serializer.fromJson<String?>(json['ingredientId']),
       grams: serializer.fromJson<double>(json['grams']),
     );
   }
@@ -4863,19 +5234,19 @@ class MealComponent extends DataClass implements Insertable<MealComponent> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
-      'id': serializer.toJson<int>(id),
-      'mealLogId': serializer.toJson<int>(mealLogId),
-      'batchItemId': serializer.toJson<int?>(batchItemId),
-      'ingredientId': serializer.toJson<int?>(ingredientId),
+      'id': serializer.toJson<String>(id),
+      'mealLogId': serializer.toJson<String>(mealLogId),
+      'batchItemId': serializer.toJson<String?>(batchItemId),
+      'ingredientId': serializer.toJson<String?>(ingredientId),
       'grams': serializer.toJson<double>(grams),
     };
   }
 
   MealComponent copyWith({
-    int? id,
-    int? mealLogId,
-    Value<int?> batchItemId = const Value.absent(),
-    Value<int?> ingredientId = const Value.absent(),
+    String? id,
+    String? mealLogId,
+    Value<String?> batchItemId = const Value.absent(),
+    Value<String?> ingredientId = const Value.absent(),
     double? grams,
   }) => MealComponent(
     id: id ?? this.id,
@@ -4925,32 +5296,36 @@ class MealComponent extends DataClass implements Insertable<MealComponent> {
 }
 
 class MealComponentsCompanion extends UpdateCompanion<MealComponent> {
-  final Value<int> id;
-  final Value<int> mealLogId;
-  final Value<int?> batchItemId;
-  final Value<int?> ingredientId;
+  final Value<String> id;
+  final Value<String> mealLogId;
+  final Value<String?> batchItemId;
+  final Value<String?> ingredientId;
   final Value<double> grams;
+  final Value<int> rowid;
   const MealComponentsCompanion({
     this.id = const Value.absent(),
     this.mealLogId = const Value.absent(),
     this.batchItemId = const Value.absent(),
     this.ingredientId = const Value.absent(),
     this.grams = const Value.absent(),
+    this.rowid = const Value.absent(),
   });
   MealComponentsCompanion.insert({
     this.id = const Value.absent(),
-    required int mealLogId,
+    required String mealLogId,
     this.batchItemId = const Value.absent(),
     this.ingredientId = const Value.absent(),
     required double grams,
+    this.rowid = const Value.absent(),
   }) : mealLogId = Value(mealLogId),
        grams = Value(grams);
   static Insertable<MealComponent> custom({
-    Expression<int>? id,
-    Expression<int>? mealLogId,
-    Expression<int>? batchItemId,
-    Expression<int>? ingredientId,
+    Expression<String>? id,
+    Expression<String>? mealLogId,
+    Expression<String>? batchItemId,
+    Expression<String>? ingredientId,
     Expression<double>? grams,
+    Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -4958,15 +5333,17 @@ class MealComponentsCompanion extends UpdateCompanion<MealComponent> {
       if (batchItemId != null) 'batch_item_id': batchItemId,
       if (ingredientId != null) 'ingredient_id': ingredientId,
       if (grams != null) 'grams': grams,
+      if (rowid != null) 'rowid': rowid,
     });
   }
 
   MealComponentsCompanion copyWith({
-    Value<int>? id,
-    Value<int>? mealLogId,
-    Value<int?>? batchItemId,
-    Value<int?>? ingredientId,
+    Value<String>? id,
+    Value<String>? mealLogId,
+    Value<String?>? batchItemId,
+    Value<String?>? ingredientId,
     Value<double>? grams,
+    Value<int>? rowid,
   }) {
     return MealComponentsCompanion(
       id: id ?? this.id,
@@ -4974,6 +5351,7 @@ class MealComponentsCompanion extends UpdateCompanion<MealComponent> {
       batchItemId: batchItemId ?? this.batchItemId,
       ingredientId: ingredientId ?? this.ingredientId,
       grams: grams ?? this.grams,
+      rowid: rowid ?? this.rowid,
     );
   }
 
@@ -4981,19 +5359,22 @@ class MealComponentsCompanion extends UpdateCompanion<MealComponent> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     if (id.present) {
-      map['id'] = Variable<int>(id.value);
+      map['id'] = Variable<String>(id.value);
     }
     if (mealLogId.present) {
-      map['meal_log_id'] = Variable<int>(mealLogId.value);
+      map['meal_log_id'] = Variable<String>(mealLogId.value);
     }
     if (batchItemId.present) {
-      map['batch_item_id'] = Variable<int>(batchItemId.value);
+      map['batch_item_id'] = Variable<String>(batchItemId.value);
     }
     if (ingredientId.present) {
-      map['ingredient_id'] = Variable<int>(ingredientId.value);
+      map['ingredient_id'] = Variable<String>(ingredientId.value);
     }
     if (grams.present) {
       map['grams'] = Variable<double>(grams.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
     }
     return map;
   }
@@ -5005,7 +5386,8 @@ class MealComponentsCompanion extends UpdateCompanion<MealComponent> {
           ..write('mealLogId: $mealLogId, ')
           ..write('batchItemId: $batchItemId, ')
           ..write('ingredientId: $ingredientId, ')
-          ..write('grams: $grams')
+          ..write('grams: $grams, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -5019,16 +5401,13 @@ class $HydrationLogsTable extends HydrationLogs
   $HydrationLogsTable(this.attachedDatabase, [this._alias]);
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
-  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
     'id',
     aliasedName,
     false,
-    hasAutoIncrement: true,
-    type: DriftSqlType.int,
+    type: DriftSqlType.string,
     requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'PRIMARY KEY AUTOINCREMENT',
-    ),
+    clientDefault: newUuid,
   );
   static const VerificationMeta _dateMeta = const VerificationMeta('date');
   @override
@@ -5106,7 +5485,7 @@ class $HydrationLogsTable extends HydrationLogs
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return HydrationLog(
       id: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
+        DriftSqlType.string,
         data['${effectivePrefix}id'],
       )!,
       date: attachedDatabase.typeMapping.read(
@@ -5131,7 +5510,7 @@ class $HydrationLogsTable extends HydrationLogs
 }
 
 class HydrationLog extends DataClass implements Insertable<HydrationLog> {
-  final int id;
+  final String id;
   final DateTime date;
   final int ml;
   final DateTime loggedAt;
@@ -5144,7 +5523,7 @@ class HydrationLog extends DataClass implements Insertable<HydrationLog> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    map['id'] = Variable<int>(id);
+    map['id'] = Variable<String>(id);
     map['date'] = Variable<DateTime>(date);
     map['ml'] = Variable<int>(ml);
     map['logged_at'] = Variable<DateTime>(loggedAt);
@@ -5166,7 +5545,7 @@ class HydrationLog extends DataClass implements Insertable<HydrationLog> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return HydrationLog(
-      id: serializer.fromJson<int>(json['id']),
+      id: serializer.fromJson<String>(json['id']),
       date: serializer.fromJson<DateTime>(json['date']),
       ml: serializer.fromJson<int>(json['ml']),
       loggedAt: serializer.fromJson<DateTime>(json['loggedAt']),
@@ -5176,7 +5555,7 @@ class HydrationLog extends DataClass implements Insertable<HydrationLog> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
-      'id': serializer.toJson<int>(id),
+      'id': serializer.toJson<String>(id),
       'date': serializer.toJson<DateTime>(date),
       'ml': serializer.toJson<int>(ml),
       'loggedAt': serializer.toJson<DateTime>(loggedAt),
@@ -5184,7 +5563,7 @@ class HydrationLog extends DataClass implements Insertable<HydrationLog> {
   }
 
   HydrationLog copyWith({
-    int? id,
+    String? id,
     DateTime? date,
     int? ml,
     DateTime? loggedAt,
@@ -5227,48 +5606,55 @@ class HydrationLog extends DataClass implements Insertable<HydrationLog> {
 }
 
 class HydrationLogsCompanion extends UpdateCompanion<HydrationLog> {
-  final Value<int> id;
+  final Value<String> id;
   final Value<DateTime> date;
   final Value<int> ml;
   final Value<DateTime> loggedAt;
+  final Value<int> rowid;
   const HydrationLogsCompanion({
     this.id = const Value.absent(),
     this.date = const Value.absent(),
     this.ml = const Value.absent(),
     this.loggedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
   });
   HydrationLogsCompanion.insert({
     this.id = const Value.absent(),
     required DateTime date,
     required int ml,
     this.loggedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
   }) : date = Value(date),
        ml = Value(ml);
   static Insertable<HydrationLog> custom({
-    Expression<int>? id,
+    Expression<String>? id,
     Expression<DateTime>? date,
     Expression<int>? ml,
     Expression<DateTime>? loggedAt,
+    Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (date != null) 'date': date,
       if (ml != null) 'ml': ml,
       if (loggedAt != null) 'logged_at': loggedAt,
+      if (rowid != null) 'rowid': rowid,
     });
   }
 
   HydrationLogsCompanion copyWith({
-    Value<int>? id,
+    Value<String>? id,
     Value<DateTime>? date,
     Value<int>? ml,
     Value<DateTime>? loggedAt,
+    Value<int>? rowid,
   }) {
     return HydrationLogsCompanion(
       id: id ?? this.id,
       date: date ?? this.date,
       ml: ml ?? this.ml,
       loggedAt: loggedAt ?? this.loggedAt,
+      rowid: rowid ?? this.rowid,
     );
   }
 
@@ -5276,7 +5662,7 @@ class HydrationLogsCompanion extends UpdateCompanion<HydrationLog> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     if (id.present) {
-      map['id'] = Variable<int>(id.value);
+      map['id'] = Variable<String>(id.value);
     }
     if (date.present) {
       map['date'] = Variable<DateTime>(date.value);
@@ -5287,6 +5673,9 @@ class HydrationLogsCompanion extends UpdateCompanion<HydrationLog> {
     if (loggedAt.present) {
       map['logged_at'] = Variable<DateTime>(loggedAt.value);
     }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
     return map;
   }
 
@@ -5296,7 +5685,8 @@ class HydrationLogsCompanion extends UpdateCompanion<HydrationLog> {
           ..write('id: $id, ')
           ..write('date: $date, ')
           ..write('ml: $ml, ')
-          ..write('loggedAt: $loggedAt')
+          ..write('loggedAt: $loggedAt, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -5307,6 +5697,16 @@ class $DayLogsTable extends DayLogs with TableInfo<$DayLogsTable, DayLog> {
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $DayLogsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: newUuid,
+  );
   static const VerificationMeta _dateMeta = const VerificationMeta('date');
   @override
   late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
@@ -5315,6 +5715,7 @@ class $DayLogsTable extends DayLogs with TableInfo<$DayLogsTable, DayLog> {
     false,
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
   );
   static const VerificationMeta _fruitPortionsMeta = const VerificationMeta(
     'fruitPortions',
@@ -5341,7 +5742,7 @@ class $DayLogsTable extends DayLogs with TableInfo<$DayLogsTable, DayLog> {
     defaultValue: const Constant(0),
   );
   @override
-  List<GeneratedColumn> get $columns => [date, fruitPortions, vegPortions];
+  List<GeneratedColumn> get $columns => [id, date, fruitPortions, vegPortions];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -5354,6 +5755,9 @@ class $DayLogsTable extends DayLogs with TableInfo<$DayLogsTable, DayLog> {
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
     if (data.containsKey('date')) {
       context.handle(
         _dateMeta,
@@ -5384,11 +5788,15 @@ class $DayLogsTable extends DayLogs with TableInfo<$DayLogsTable, DayLog> {
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {date};
+  Set<GeneratedColumn> get $primaryKey => {id};
   @override
   DayLog map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return DayLog(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
       date: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}date'],
@@ -5411,11 +5819,14 @@ class $DayLogsTable extends DayLogs with TableInfo<$DayLogsTable, DayLog> {
 }
 
 class DayLog extends DataClass implements Insertable<DayLog> {
+  final String id;
+
   /// Local midnight of the calendar day (see `dateOnly`).
   final DateTime date;
   final int fruitPortions;
   final int vegPortions;
   const DayLog({
+    required this.id,
     required this.date,
     required this.fruitPortions,
     required this.vegPortions,
@@ -5423,6 +5834,7 @@ class DayLog extends DataClass implements Insertable<DayLog> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
     map['date'] = Variable<DateTime>(date);
     map['fruit_portions'] = Variable<int>(fruitPortions);
     map['veg_portions'] = Variable<int>(vegPortions);
@@ -5431,6 +5843,7 @@ class DayLog extends DataClass implements Insertable<DayLog> {
 
   DayLogsCompanion toCompanion(bool nullToAbsent) {
     return DayLogsCompanion(
+      id: Value(id),
       date: Value(date),
       fruitPortions: Value(fruitPortions),
       vegPortions: Value(vegPortions),
@@ -5443,6 +5856,7 @@ class DayLog extends DataClass implements Insertable<DayLog> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return DayLog(
+      id: serializer.fromJson<String>(json['id']),
       date: serializer.fromJson<DateTime>(json['date']),
       fruitPortions: serializer.fromJson<int>(json['fruitPortions']),
       vegPortions: serializer.fromJson<int>(json['vegPortions']),
@@ -5452,20 +5866,27 @@ class DayLog extends DataClass implements Insertable<DayLog> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
       'date': serializer.toJson<DateTime>(date),
       'fruitPortions': serializer.toJson<int>(fruitPortions),
       'vegPortions': serializer.toJson<int>(vegPortions),
     };
   }
 
-  DayLog copyWith({DateTime? date, int? fruitPortions, int? vegPortions}) =>
-      DayLog(
-        date: date ?? this.date,
-        fruitPortions: fruitPortions ?? this.fruitPortions,
-        vegPortions: vegPortions ?? this.vegPortions,
-      );
+  DayLog copyWith({
+    String? id,
+    DateTime? date,
+    int? fruitPortions,
+    int? vegPortions,
+  }) => DayLog(
+    id: id ?? this.id,
+    date: date ?? this.date,
+    fruitPortions: fruitPortions ?? this.fruitPortions,
+    vegPortions: vegPortions ?? this.vegPortions,
+  );
   DayLog copyWithCompanion(DayLogsCompanion data) {
     return DayLog(
+      id: data.id.present ? data.id.value : this.id,
       date: data.date.present ? data.date.value : this.date,
       fruitPortions: data.fruitPortions.present
           ? data.fruitPortions.value
@@ -5479,6 +5900,7 @@ class DayLog extends DataClass implements Insertable<DayLog> {
   @override
   String toString() {
     return (StringBuffer('DayLog(')
+          ..write('id: $id, ')
           ..write('date: $date, ')
           ..write('fruitPortions: $fruitPortions, ')
           ..write('vegPortions: $vegPortions')
@@ -5487,40 +5909,46 @@ class DayLog extends DataClass implements Insertable<DayLog> {
   }
 
   @override
-  int get hashCode => Object.hash(date, fruitPortions, vegPortions);
+  int get hashCode => Object.hash(id, date, fruitPortions, vegPortions);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is DayLog &&
+          other.id == this.id &&
           other.date == this.date &&
           other.fruitPortions == this.fruitPortions &&
           other.vegPortions == this.vegPortions);
 }
 
 class DayLogsCompanion extends UpdateCompanion<DayLog> {
+  final Value<String> id;
   final Value<DateTime> date;
   final Value<int> fruitPortions;
   final Value<int> vegPortions;
   final Value<int> rowid;
   const DayLogsCompanion({
+    this.id = const Value.absent(),
     this.date = const Value.absent(),
     this.fruitPortions = const Value.absent(),
     this.vegPortions = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   DayLogsCompanion.insert({
+    this.id = const Value.absent(),
     required DateTime date,
     this.fruitPortions = const Value.absent(),
     this.vegPortions = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : date = Value(date);
   static Insertable<DayLog> custom({
+    Expression<String>? id,
     Expression<DateTime>? date,
     Expression<int>? fruitPortions,
     Expression<int>? vegPortions,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
+      if (id != null) 'id': id,
       if (date != null) 'date': date,
       if (fruitPortions != null) 'fruit_portions': fruitPortions,
       if (vegPortions != null) 'veg_portions': vegPortions,
@@ -5529,12 +5957,14 @@ class DayLogsCompanion extends UpdateCompanion<DayLog> {
   }
 
   DayLogsCompanion copyWith({
+    Value<String>? id,
     Value<DateTime>? date,
     Value<int>? fruitPortions,
     Value<int>? vegPortions,
     Value<int>? rowid,
   }) {
     return DayLogsCompanion(
+      id: id ?? this.id,
       date: date ?? this.date,
       fruitPortions: fruitPortions ?? this.fruitPortions,
       vegPortions: vegPortions ?? this.vegPortions,
@@ -5545,6 +5975,9 @@ class DayLogsCompanion extends UpdateCompanion<DayLog> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
     if (date.present) {
       map['date'] = Variable<DateTime>(date.value);
     }
@@ -5563,6 +5996,7 @@ class DayLogsCompanion extends UpdateCompanion<DayLog> {
   @override
   String toString() {
     return (StringBuffer('DayLogsCompanion(')
+          ..write('id: $id, ')
           ..write('date: $date, ')
           ..write('fruitPortions: $fruitPortions, ')
           ..write('vegPortions: $vegPortions, ')
@@ -5578,6 +6012,16 @@ class $AppSettingsTable extends AppSettings
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $AppSettingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: newUuid,
+  );
   static const VerificationMeta _keyMeta = const VerificationMeta('key');
   @override
   late final GeneratedColumn<String> key = GeneratedColumn<String>(
@@ -5586,6 +6030,7 @@ class $AppSettingsTable extends AppSettings
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
   );
   static const VerificationMeta _valueMeta = const VerificationMeta('value');
   @override
@@ -5597,7 +6042,7 @@ class $AppSettingsTable extends AppSettings
     requiredDuringInsert: true,
   );
   @override
-  List<GeneratedColumn> get $columns => [key, value];
+  List<GeneratedColumn> get $columns => [id, key, value];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -5610,6 +6055,9 @@ class $AppSettingsTable extends AppSettings
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
     if (data.containsKey('key')) {
       context.handle(
         _keyMeta,
@@ -5630,11 +6078,15 @@ class $AppSettingsTable extends AppSettings
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {key};
+  Set<GeneratedColumn> get $primaryKey => {id};
   @override
   AppSetting map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return AppSetting(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
       key: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}key'],
@@ -5653,19 +6105,25 @@ class $AppSettingsTable extends AppSettings
 }
 
 class AppSetting extends DataClass implements Insertable<AppSetting> {
+  final String id;
   final String key;
   final String value;
-  const AppSetting({required this.key, required this.value});
+  const AppSetting({required this.id, required this.key, required this.value});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
     map['key'] = Variable<String>(key);
     map['value'] = Variable<String>(value);
     return map;
   }
 
   AppSettingsCompanion toCompanion(bool nullToAbsent) {
-    return AppSettingsCompanion(key: Value(key), value: Value(value));
+    return AppSettingsCompanion(
+      id: Value(id),
+      key: Value(key),
+      value: Value(value),
+    );
   }
 
   factory AppSetting.fromJson(
@@ -5674,6 +6132,7 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return AppSetting(
+      id: serializer.fromJson<String>(json['id']),
       key: serializer.fromJson<String>(json['key']),
       value: serializer.fromJson<String>(json['value']),
     );
@@ -5682,15 +6141,20 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
       'key': serializer.toJson<String>(key),
       'value': serializer.toJson<String>(value),
     };
   }
 
-  AppSetting copyWith({String? key, String? value}) =>
-      AppSetting(key: key ?? this.key, value: value ?? this.value);
+  AppSetting copyWith({String? id, String? key, String? value}) => AppSetting(
+    id: id ?? this.id,
+    key: key ?? this.key,
+    value: value ?? this.value,
+  );
   AppSetting copyWithCompanion(AppSettingsCompanion data) {
     return AppSetting(
+      id: data.id.present ? data.id.value : this.id,
       key: data.key.present ? data.key.value : this.key,
       value: data.value.present ? data.value.value : this.value,
     );
@@ -5699,6 +6163,7 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
   @override
   String toString() {
     return (StringBuffer('AppSetting(')
+          ..write('id: $id, ')
           ..write('key: $key, ')
           ..write('value: $value')
           ..write(')'))
@@ -5706,36 +6171,42 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
   }
 
   @override
-  int get hashCode => Object.hash(key, value);
+  int get hashCode => Object.hash(id, key, value);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is AppSetting &&
+          other.id == this.id &&
           other.key == this.key &&
           other.value == this.value);
 }
 
 class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
+  final Value<String> id;
   final Value<String> key;
   final Value<String> value;
   final Value<int> rowid;
   const AppSettingsCompanion({
+    this.id = const Value.absent(),
     this.key = const Value.absent(),
     this.value = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   AppSettingsCompanion.insert({
+    this.id = const Value.absent(),
     required String key,
     required String value,
     this.rowid = const Value.absent(),
   }) : key = Value(key),
        value = Value(value);
   static Insertable<AppSetting> custom({
+    Expression<String>? id,
     Expression<String>? key,
     Expression<String>? value,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
+      if (id != null) 'id': id,
       if (key != null) 'key': key,
       if (value != null) 'value': value,
       if (rowid != null) 'rowid': rowid,
@@ -5743,11 +6214,13 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
   }
 
   AppSettingsCompanion copyWith({
+    Value<String>? id,
     Value<String>? key,
     Value<String>? value,
     Value<int>? rowid,
   }) {
     return AppSettingsCompanion(
+      id: id ?? this.id,
       key: key ?? this.key,
       value: value ?? this.value,
       rowid: rowid ?? this.rowid,
@@ -5757,6 +6230,9 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
     if (key.present) {
       map['key'] = Variable<String>(key.value);
     }
@@ -5772,6 +6248,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
   @override
   String toString() {
     return (StringBuffer('AppSettingsCompanion(')
+          ..write('id: $id, ')
           ..write('key: $key, ')
           ..write('value: $value, ')
           ..write('rowid: $rowid')
@@ -5885,23 +6362,25 @@ abstract class _$AppDatabase extends GeneratedDatabase {
 
 typedef $$UserProfilesTableCreateCompanionBuilder =
     UserProfilesCompanion Function({
-      Value<int> id,
+      Value<String> id,
       Value<double?> bodyWeightKg,
       required double proteinGPerDay,
       required double fatGPerDay,
       required int mealsPerDay,
       required double proteinPerMealMin,
       required double proteinPerMealMax,
+      Value<int> rowid,
     });
 typedef $$UserProfilesTableUpdateCompanionBuilder =
     UserProfilesCompanion Function({
-      Value<int> id,
+      Value<String> id,
       Value<double?> bodyWeightKg,
       Value<double> proteinGPerDay,
       Value<double> fatGPerDay,
       Value<int> mealsPerDay,
       Value<double> proteinPerMealMin,
       Value<double> proteinPerMealMax,
+      Value<int> rowid,
     });
 
 class $$UserProfilesTableFilterComposer
@@ -5913,7 +6392,7 @@ class $$UserProfilesTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnFilters<int> get id => $composableBuilder(
+  ColumnFilters<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnFilters(column),
   );
@@ -5958,7 +6437,7 @@ class $$UserProfilesTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnOrderings<int> get id => $composableBuilder(
+  ColumnOrderings<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
   );
@@ -6003,7 +6482,7 @@ class $$UserProfilesTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<int> get id =>
+  GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
   GeneratedColumn<double> get bodyWeightKg => $composableBuilder(
@@ -6068,13 +6547,14 @@ class $$UserProfilesTableTableManager
               $$UserProfilesTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
-                Value<int> id = const Value.absent(),
+                Value<String> id = const Value.absent(),
                 Value<double?> bodyWeightKg = const Value.absent(),
                 Value<double> proteinGPerDay = const Value.absent(),
                 Value<double> fatGPerDay = const Value.absent(),
                 Value<int> mealsPerDay = const Value.absent(),
                 Value<double> proteinPerMealMin = const Value.absent(),
                 Value<double> proteinPerMealMax = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
               }) => UserProfilesCompanion(
                 id: id,
                 bodyWeightKg: bodyWeightKg,
@@ -6083,16 +6563,18 @@ class $$UserProfilesTableTableManager
                 mealsPerDay: mealsPerDay,
                 proteinPerMealMin: proteinPerMealMin,
                 proteinPerMealMax: proteinPerMealMax,
+                rowid: rowid,
               ),
           createCompanionCallback:
               ({
-                Value<int> id = const Value.absent(),
+                Value<String> id = const Value.absent(),
                 Value<double?> bodyWeightKg = const Value.absent(),
                 required double proteinGPerDay,
                 required double fatGPerDay,
                 required int mealsPerDay,
                 required double proteinPerMealMin,
                 required double proteinPerMealMax,
+                Value<int> rowid = const Value.absent(),
               }) => UserProfilesCompanion.insert(
                 id: id,
                 bodyWeightKg: bodyWeightKg,
@@ -6101,6 +6583,7 @@ class $$UserProfilesTableTableManager
                 mealsPerDay: mealsPerDay,
                 proteinPerMealMin: proteinPerMealMin,
                 proteinPerMealMax: proteinPerMealMax,
+                rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -6138,6 +6621,7 @@ typedef $$UserProfilesTableProcessedTableManager =
     >;
 typedef $$DayTypeTargetRowsTableCreateCompanionBuilder =
     DayTypeTargetRowsCompanion Function({
+      Value<String> id,
       required DayType dayType,
       required double kcalMin,
       required double kcalMax,
@@ -6155,6 +6639,7 @@ typedef $$DayTypeTargetRowsTableCreateCompanionBuilder =
     });
 typedef $$DayTypeTargetRowsTableUpdateCompanionBuilder =
     DayTypeTargetRowsCompanion Function({
+      Value<String> id,
       Value<DayType> dayType,
       Value<double> kcalMin,
       Value<double> kcalMax,
@@ -6180,6 +6665,11 @@ class $$DayTypeTargetRowsTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnWithTypeConverterFilters<DayType, DayType, String> get dayType =>
       $composableBuilder(
         column: $table.dayType,
@@ -6256,6 +6746,11 @@ class $$DayTypeTargetRowsTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get dayType => $composableBuilder(
     column: $table.dayType,
     builder: (column) => ColumnOrderings(column),
@@ -6331,6 +6826,9 @@ class $$DayTypeTargetRowsTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
   GeneratedColumnWithTypeConverter<DayType, String> get dayType =>
       $composableBuilder(column: $table.dayType, builder: (column) => column);
 
@@ -6415,6 +6913,7 @@ class $$DayTypeTargetRowsTableTableManager
               ),
           updateCompanionCallback:
               ({
+                Value<String> id = const Value.absent(),
                 Value<DayType> dayType = const Value.absent(),
                 Value<double> kcalMin = const Value.absent(),
                 Value<double> kcalMax = const Value.absent(),
@@ -6430,6 +6929,7 @@ class $$DayTypeTargetRowsTableTableManager
                 Value<double> vegMax = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DayTypeTargetRowsCompanion(
+                id: id,
                 dayType: dayType,
                 kcalMin: kcalMin,
                 kcalMax: kcalMax,
@@ -6447,6 +6947,7 @@ class $$DayTypeTargetRowsTableTableManager
               ),
           createCompanionCallback:
               ({
+                Value<String> id = const Value.absent(),
                 required DayType dayType,
                 required double kcalMin,
                 required double kcalMax,
@@ -6462,6 +6963,7 @@ class $$DayTypeTargetRowsTableTableManager
                 required double vegMax,
                 Value<int> rowid = const Value.absent(),
               }) => DayTypeTargetRowsCompanion.insert(
+                id: id,
                 dayType: dayType,
                 kcalMin: kcalMin,
                 kcalMax: kcalMax,
@@ -6517,13 +7019,17 @@ typedef $$DayTypeTargetRowsTableProcessedTableManager =
     >;
 typedef $$WeekScheduleEntriesTableCreateCompanionBuilder =
     WeekScheduleEntriesCompanion Function({
-      Value<int> weekday,
+      Value<String> id,
+      required int weekday,
       required DayType dayType,
+      Value<int> rowid,
     });
 typedef $$WeekScheduleEntriesTableUpdateCompanionBuilder =
     WeekScheduleEntriesCompanion Function({
+      Value<String> id,
       Value<int> weekday,
       Value<DayType> dayType,
+      Value<int> rowid,
     });
 
 class $$WeekScheduleEntriesTableFilterComposer
@@ -6535,6 +7041,11 @@ class $$WeekScheduleEntriesTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<int> get weekday => $composableBuilder(
     column: $table.weekday,
     builder: (column) => ColumnFilters(column),
@@ -6556,6 +7067,11 @@ class $$WeekScheduleEntriesTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get weekday => $composableBuilder(
     column: $table.weekday,
     builder: (column) => ColumnOrderings(column),
@@ -6576,6 +7092,9 @@ class $$WeekScheduleEntriesTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
   GeneratedColumn<int> get weekday =>
       $composableBuilder(column: $table.weekday, builder: (column) => column);
 
@@ -6626,19 +7145,27 @@ class $$WeekScheduleEntriesTableTableManager
               ),
           updateCompanionCallback:
               ({
+                Value<String> id = const Value.absent(),
                 Value<int> weekday = const Value.absent(),
                 Value<DayType> dayType = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
               }) => WeekScheduleEntriesCompanion(
+                id: id,
                 weekday: weekday,
                 dayType: dayType,
+                rowid: rowid,
               ),
           createCompanionCallback:
               ({
-                Value<int> weekday = const Value.absent(),
+                Value<String> id = const Value.absent(),
+                required int weekday,
                 required DayType dayType,
+                Value<int> rowid = const Value.absent(),
               }) => WeekScheduleEntriesCompanion.insert(
+                id: id,
                 weekday: weekday,
                 dayType: dayType,
+                rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -6682,7 +7209,7 @@ typedef $$WeekScheduleEntriesTableProcessedTableManager =
     >;
 typedef $$IngredientsTableCreateCompanionBuilder =
     IngredientsCompanion Function({
-      Value<int> id,
+      Value<String> id,
       required String name,
       required String category,
       Value<bool> isFruit,
@@ -6693,10 +7220,11 @@ typedef $$IngredientsTableCreateCompanionBuilder =
       required double fat100,
       required double carbs100,
       required double fiber100,
+      Value<int> rowid,
     });
 typedef $$IngredientsTableUpdateCompanionBuilder =
     IngredientsCompanion Function({
-      Value<int> id,
+      Value<String> id,
       Value<String> name,
       Value<String> category,
       Value<bool> isFruit,
@@ -6707,6 +7235,7 @@ typedef $$IngredientsTableUpdateCompanionBuilder =
       Value<double> fat100,
       Value<double> carbs100,
       Value<double> fiber100,
+      Value<int> rowid,
     });
 
 final class $$IngredientsTableReferences
@@ -6724,7 +7253,7 @@ final class $$IngredientsTableReferences
     final manager = $$RecipeIngredientsTableTableManager(
       $_db,
       $_db.recipeIngredients,
-    ).filter((f) => f.ingredientId.id.sqlEquals($_itemColumn<int>('id')!));
+    ).filter((f) => f.ingredientId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(
       _recipeIngredientsRefsTable($_db),
@@ -6744,7 +7273,7 @@ final class $$IngredientsTableReferences
     final manager = $$MealComponentsTableTableManager(
       $_db,
       $_db.mealComponents,
-    ).filter((f) => f.ingredientId.id.sqlEquals($_itemColumn<int>('id')!));
+    ).filter((f) => f.ingredientId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_mealComponentsRefsTable($_db));
     return ProcessedTableManager(
@@ -6762,7 +7291,7 @@ class $$IngredientsTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnFilters<int> get id => $composableBuilder(
+  ColumnFilters<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnFilters(column),
   );
@@ -6877,7 +7406,7 @@ class $$IngredientsTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnOrderings<int> get id => $composableBuilder(
+  ColumnOrderings<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
   );
@@ -6942,7 +7471,7 @@ class $$IngredientsTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<int> get id =>
+  GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
   GeneratedColumn<String> get name =>
@@ -7062,7 +7591,7 @@ class $$IngredientsTableTableManager
               $$IngredientsTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
-                Value<int> id = const Value.absent(),
+                Value<String> id = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<String> category = const Value.absent(),
                 Value<bool> isFruit = const Value.absent(),
@@ -7073,6 +7602,7 @@ class $$IngredientsTableTableManager
                 Value<double> fat100 = const Value.absent(),
                 Value<double> carbs100 = const Value.absent(),
                 Value<double> fiber100 = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
               }) => IngredientsCompanion(
                 id: id,
                 name: name,
@@ -7085,10 +7615,11 @@ class $$IngredientsTableTableManager
                 fat100: fat100,
                 carbs100: carbs100,
                 fiber100: fiber100,
+                rowid: rowid,
               ),
           createCompanionCallback:
               ({
-                Value<int> id = const Value.absent(),
+                Value<String> id = const Value.absent(),
                 required String name,
                 required String category,
                 Value<bool> isFruit = const Value.absent(),
@@ -7099,6 +7630,7 @@ class $$IngredientsTableTableManager
                 required double fat100,
                 required double carbs100,
                 required double fiber100,
+                Value<int> rowid = const Value.absent(),
               }) => IngredientsCompanion.insert(
                 id: id,
                 name: name,
@@ -7111,6 +7643,7 @@ class $$IngredientsTableTableManager
                 fat100: fat100,
                 carbs100: carbs100,
                 fiber100: fiber100,
+                rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -7199,12 +7732,16 @@ typedef $$IngredientsTableProcessedTableManager =
       })
     >;
 typedef $$ToolsTableCreateCompanionBuilder = ToolsCompanion Function({
-  Value<int> id,
+  Value<String> id,
   required String name,
+  Value<String?> imagePath,
+  Value<int> rowid,
 });
 typedef $$ToolsTableUpdateCompanionBuilder = ToolsCompanion Function({
-  Value<int> id,
+  Value<String> id,
   Value<String> name,
+  Value<String?> imagePath,
+  Value<int> rowid,
 });
 
 final class $$ToolsTableReferences
@@ -7221,7 +7758,7 @@ final class $$ToolsTableReferences
     final manager = $$RecipeStepsTableTableManager(
       $_db,
       $_db.recipeSteps,
-    ).filter((f) => f.toolId.id.sqlEquals($_itemColumn<int>('id')!));
+    ).filter((f) => f.toolId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_recipeStepsRefsTable($_db));
     return ProcessedTableManager(
@@ -7239,7 +7776,7 @@ final class $$ToolsTableReferences
     final manager = $$RecipeToolsTableTableManager(
       $_db,
       $_db.recipeTools,
-    ).filter((f) => f.toolId.id.sqlEquals($_itemColumn<int>('id')!));
+    ).filter((f) => f.toolId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_recipeToolsRefsTable($_db));
     return ProcessedTableManager(
@@ -7256,13 +7793,18 @@ class $$ToolsTableFilterComposer extends Composer<_$AppDatabase, $ToolsTable> {
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnFilters<int> get id => $composableBuilder(
+  ColumnFilters<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnFilters(column),
   );
 
   ColumnFilters<String> get name => $composableBuilder(
     column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get imagePath => $composableBuilder(
+    column: $table.imagePath,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7326,13 +7868,18 @@ class $$ToolsTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnOrderings<int> get id => $composableBuilder(
+  ColumnOrderings<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
   );
 
   ColumnOrderings<String> get name => $composableBuilder(
     column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get imagePath => $composableBuilder(
+    column: $table.imagePath,
     builder: (column) => ColumnOrderings(column),
   );
 }
@@ -7346,11 +7893,14 @@ class $$ToolsTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<int> get id =>
+  GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get imagePath =>
+      $composableBuilder(column: $table.imagePath, builder: (column) => column);
 
   Expression<T> recipeStepsRefs<T extends Object>(
     Expression<T> Function($$RecipeStepsTableAnnotationComposer a) f,
@@ -7429,14 +7979,30 @@ class $$ToolsTableTableManager
               $$ToolsTableOrderingComposer($db: db, $table: table),
           createComputedFieldComposer: () =>
               $$ToolsTableAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback: ({
-            Value<int> id = const Value.absent(),
-            Value<String> name = const Value.absent(),
-          }) => ToolsCompanion(id: id, name: name),
-          createCompanionCallback: ({
-            Value<int> id = const Value.absent(),
-            required String name,
-          }) => ToolsCompanion.insert(id: id, name: name),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String?> imagePath = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ToolsCompanion(
+                id: id,
+                name: name,
+                imagePath: imagePath,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                required String name,
+                Value<String?> imagePath = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ToolsCompanion.insert(
+                id: id,
+                name: name,
+                imagePath: imagePath,
+                rowid: rowid,
+              ),
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
@@ -7521,20 +8087,24 @@ typedef $$ToolsTableProcessedTableManager =
       PrefetchHooks Function({bool recipeStepsRefs, bool recipeToolsRefs})
     >;
 typedef $$RecipesTableCreateCompanionBuilder = RecipesCompanion Function({
-  Value<int> id,
+  Value<String> id,
   required String name,
   required RecipeKind kind,
   Value<double> expectedYieldFactor,
   Value<String?> notes,
   Value<DateTime> createdAt,
+  Value<String?> imagePath,
+  Value<int> rowid,
 });
 typedef $$RecipesTableUpdateCompanionBuilder = RecipesCompanion Function({
-  Value<int> id,
+  Value<String> id,
   Value<String> name,
   Value<RecipeKind> kind,
   Value<double> expectedYieldFactor,
   Value<String?> notes,
   Value<DateTime> createdAt,
+  Value<String?> imagePath,
+  Value<int> rowid,
 });
 
 final class $$RecipesTableReferences
@@ -7552,7 +8122,7 @@ final class $$RecipesTableReferences
     final manager = $$RecipeIngredientsTableTableManager(
       $_db,
       $_db.recipeIngredients,
-    ).filter((f) => f.recipeId.id.sqlEquals($_itemColumn<int>('id')!));
+    ).filter((f) => f.recipeId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(
       _recipeIngredientsRefsTable($_db),
@@ -7572,7 +8142,7 @@ final class $$RecipesTableReferences
     final manager = $$RecipeStepsTableTableManager(
       $_db,
       $_db.recipeSteps,
-    ).filter((f) => f.recipeId.id.sqlEquals($_itemColumn<int>('id')!));
+    ).filter((f) => f.recipeId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_recipeStepsRefsTable($_db));
     return ProcessedTableManager(
@@ -7590,7 +8160,7 @@ final class $$RecipesTableReferences
     final manager = $$RecipeToolsTableTableManager(
       $_db,
       $_db.recipeTools,
-    ).filter((f) => f.recipeId.id.sqlEquals($_itemColumn<int>('id')!));
+    ).filter((f) => f.recipeId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_recipeToolsRefsTable($_db));
     return ProcessedTableManager(
@@ -7608,7 +8178,7 @@ final class $$RecipesTableReferences
     final manager = $$BatchItemsTableTableManager(
       $_db,
       $_db.batchItems,
-    ).filter((f) => f.recipeId.id.sqlEquals($_itemColumn<int>('id')!));
+    ).filter((f) => f.recipeId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_batchItemsRefsTable($_db));
     return ProcessedTableManager(
@@ -7626,7 +8196,7 @@ class $$RecipesTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnFilters<int> get id => $composableBuilder(
+  ColumnFilters<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnFilters(column),
   );
@@ -7654,6 +8224,11 @@ class $$RecipesTableFilterComposer
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get imagePath => $composableBuilder(
+    column: $table.imagePath,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7767,7 +8342,7 @@ class $$RecipesTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnOrderings<int> get id => $composableBuilder(
+  ColumnOrderings<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
   );
@@ -7796,6 +8371,11 @@ class $$RecipesTableOrderingComposer
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get imagePath => $composableBuilder(
+    column: $table.imagePath,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$RecipesTableAnnotationComposer
@@ -7807,7 +8387,7 @@ class $$RecipesTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<int> get id =>
+  GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
   GeneratedColumn<String> get name =>
@@ -7826,6 +8406,9 @@ class $$RecipesTableAnnotationComposer
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get imagePath =>
+      $composableBuilder(column: $table.imagePath, builder: (column) => column);
 
   Expression<T> recipeIngredientsRefs<T extends Object>(
     Expression<T> Function($$RecipeIngredientsTableAnnotationComposer a) f,
@@ -7962,12 +8545,14 @@ class $$RecipesTableTableManager
               $$RecipesTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
-                Value<int> id = const Value.absent(),
+                Value<String> id = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<RecipeKind> kind = const Value.absent(),
                 Value<double> expectedYieldFactor = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<String?> imagePath = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
               }) => RecipesCompanion(
                 id: id,
                 name: name,
@@ -7975,15 +8560,19 @@ class $$RecipesTableTableManager
                 expectedYieldFactor: expectedYieldFactor,
                 notes: notes,
                 createdAt: createdAt,
+                imagePath: imagePath,
+                rowid: rowid,
               ),
           createCompanionCallback:
               ({
-                Value<int> id = const Value.absent(),
+                Value<String> id = const Value.absent(),
                 required String name,
                 required RecipeKind kind,
                 Value<double> expectedYieldFactor = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<String?> imagePath = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
               }) => RecipesCompanion.insert(
                 id: id,
                 name: name,
@@ -7991,6 +8580,8 @@ class $$RecipesTableTableManager
                 expectedYieldFactor: expectedYieldFactor,
                 notes: notes,
                 createdAt: createdAt,
+                imagePath: imagePath,
+                rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -8131,15 +8722,17 @@ typedef $$RecipesTableProcessedTableManager =
     >;
 typedef $$RecipeIngredientsTableCreateCompanionBuilder =
     RecipeIngredientsCompanion Function({
-      required int recipeId,
-      required int ingredientId,
+      Value<String> id,
+      required String recipeId,
+      required String ingredientId,
       required double rawG,
       Value<int> rowid,
     });
 typedef $$RecipeIngredientsTableUpdateCompanionBuilder =
     RecipeIngredientsCompanion Function({
-      Value<int> recipeId,
-      Value<int> ingredientId,
+      Value<String> id,
+      Value<String> recipeId,
+      Value<String> ingredientId,
       Value<double> rawG,
       Value<int> rowid,
     });
@@ -8161,7 +8754,7 @@ final class $$RecipeIngredientsTableReferences
       db.recipes.createAlias('recipe_ingredients__recipe_id__recipes__id');
 
   $$RecipesTableProcessedTableManager get recipeId {
-    final $_column = $_itemColumn<int>('recipe_id')!;
+    final $_column = $_itemColumn<String>('recipe_id')!;
 
     final manager = $$RecipesTableTableManager(
       $_db,
@@ -8179,7 +8772,7 @@ final class $$RecipeIngredientsTableReferences
       .createAlias('recipe_ingredients__ingredient_id__ingredients__id');
 
   $$IngredientsTableProcessedTableManager get ingredientId {
-    final $_column = $_itemColumn<int>('ingredient_id')!;
+    final $_column = $_itemColumn<String>('ingredient_id')!;
 
     final manager = $$IngredientsTableTableManager(
       $_db,
@@ -8202,6 +8795,11 @@ class $$RecipeIngredientsTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<double> get rawG => $composableBuilder(
     column: $table.rawG,
     builder: (column) => ColumnFilters(column),
@@ -8263,6 +8861,11 @@ class $$RecipeIngredientsTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<double> get rawG => $composableBuilder(
     column: $table.rawG,
     builder: (column) => ColumnOrderings(column),
@@ -8324,6 +8927,9 @@ class $$RecipeIngredientsTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
   GeneratedColumn<double> get rawG =>
       $composableBuilder(column: $table.rawG, builder: (column) => column);
 
@@ -8407,11 +9013,13 @@ class $$RecipeIngredientsTableTableManager
               ),
           updateCompanionCallback:
               ({
-                Value<int> recipeId = const Value.absent(),
-                Value<int> ingredientId = const Value.absent(),
+                Value<String> id = const Value.absent(),
+                Value<String> recipeId = const Value.absent(),
+                Value<String> ingredientId = const Value.absent(),
                 Value<double> rawG = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RecipeIngredientsCompanion(
+                id: id,
                 recipeId: recipeId,
                 ingredientId: ingredientId,
                 rawG: rawG,
@@ -8419,11 +9027,13 @@ class $$RecipeIngredientsTableTableManager
               ),
           createCompanionCallback:
               ({
-                required int recipeId,
-                required int ingredientId,
+                Value<String> id = const Value.absent(),
+                required String recipeId,
+                required String ingredientId,
                 required double rawG,
                 Value<int> rowid = const Value.absent(),
               }) => RecipeIngredientsCompanion.insert(
+                id: id,
                 recipeId: recipeId,
                 ingredientId: ingredientId,
                 rawG: rawG,
@@ -8507,23 +9117,25 @@ typedef $$RecipeIngredientsTableProcessedTableManager =
     >;
 typedef $$RecipeStepsTableCreateCompanionBuilder =
     RecipeStepsCompanion Function({
-      Value<int> id,
-      required int recipeId,
+      Value<String> id,
+      required String recipeId,
       required int position,
       required String technique,
       Value<int?> tempC,
       Value<int?> minutes,
-      Value<int?> toolId,
+      Value<String?> toolId,
+      Value<int> rowid,
     });
 typedef $$RecipeStepsTableUpdateCompanionBuilder =
     RecipeStepsCompanion Function({
-      Value<int> id,
-      Value<int> recipeId,
+      Value<String> id,
+      Value<String> recipeId,
       Value<int> position,
       Value<String> technique,
       Value<int?> tempC,
       Value<int?> minutes,
-      Value<int?> toolId,
+      Value<String?> toolId,
+      Value<int> rowid,
     });
 
 final class $$RecipeStepsTableReferences
@@ -8534,7 +9146,7 @@ final class $$RecipeStepsTableReferences
       db.recipes.createAlias('recipe_steps__recipe_id__recipes__id');
 
   $$RecipesTableProcessedTableManager get recipeId {
-    final $_column = $_itemColumn<int>('recipe_id')!;
+    final $_column = $_itemColumn<String>('recipe_id')!;
 
     final manager = $$RecipesTableTableManager(
       $_db,
@@ -8551,7 +9163,7 @@ final class $$RecipeStepsTableReferences
       db.tools.createAlias('recipe_steps__tool_id__tools__id');
 
   $$ToolsTableProcessedTableManager? get toolId {
-    final $_column = $_itemColumn<int>('tool_id');
+    final $_column = $_itemColumn<String>('tool_id');
     if ($_column == null) return null;
     final manager = $$ToolsTableTableManager(
       $_db,
@@ -8574,7 +9186,7 @@ class $$RecipeStepsTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnFilters<int> get id => $composableBuilder(
+  ColumnFilters<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnFilters(column),
   );
@@ -8655,7 +9267,7 @@ class $$RecipeStepsTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnOrderings<int> get id => $composableBuilder(
+  ColumnOrderings<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
   );
@@ -8736,7 +9348,7 @@ class $$RecipeStepsTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<int> get id =>
+  GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
   GeneratedColumn<int> get position =>
@@ -8826,13 +9438,14 @@ class $$RecipeStepsTableTableManager
               $$RecipeStepsTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
-                Value<int> id = const Value.absent(),
-                Value<int> recipeId = const Value.absent(),
+                Value<String> id = const Value.absent(),
+                Value<String> recipeId = const Value.absent(),
                 Value<int> position = const Value.absent(),
                 Value<String> technique = const Value.absent(),
                 Value<int?> tempC = const Value.absent(),
                 Value<int?> minutes = const Value.absent(),
-                Value<int?> toolId = const Value.absent(),
+                Value<String?> toolId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
               }) => RecipeStepsCompanion(
                 id: id,
                 recipeId: recipeId,
@@ -8841,16 +9454,18 @@ class $$RecipeStepsTableTableManager
                 tempC: tempC,
                 minutes: minutes,
                 toolId: toolId,
+                rowid: rowid,
               ),
           createCompanionCallback:
               ({
-                Value<int> id = const Value.absent(),
-                required int recipeId,
+                Value<String> id = const Value.absent(),
+                required String recipeId,
                 required int position,
                 required String technique,
                 Value<int?> tempC = const Value.absent(),
                 Value<int?> minutes = const Value.absent(),
-                Value<int?> toolId = const Value.absent(),
+                Value<String?> toolId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
               }) => RecipeStepsCompanion.insert(
                 id: id,
                 recipeId: recipeId,
@@ -8859,6 +9474,7 @@ class $$RecipeStepsTableTableManager
                 tempC: tempC,
                 minutes: minutes,
                 toolId: toolId,
+                rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -8938,14 +9554,16 @@ typedef $$RecipeStepsTableProcessedTableManager =
     >;
 typedef $$RecipeToolsTableCreateCompanionBuilder =
     RecipeToolsCompanion Function({
-      required int recipeId,
-      required int toolId,
+      Value<String> id,
+      required String recipeId,
+      required String toolId,
       Value<int> rowid,
     });
 typedef $$RecipeToolsTableUpdateCompanionBuilder =
     RecipeToolsCompanion Function({
-      Value<int> recipeId,
-      Value<int> toolId,
+      Value<String> id,
+      Value<String> recipeId,
+      Value<String> toolId,
       Value<int> rowid,
     });
 
@@ -8957,7 +9575,7 @@ final class $$RecipeToolsTableReferences
       db.recipes.createAlias('recipe_tools__recipe_id__recipes__id');
 
   $$RecipesTableProcessedTableManager get recipeId {
-    final $_column = $_itemColumn<int>('recipe_id')!;
+    final $_column = $_itemColumn<String>('recipe_id')!;
 
     final manager = $$RecipesTableTableManager(
       $_db,
@@ -8974,7 +9592,7 @@ final class $$RecipeToolsTableReferences
       db.tools.createAlias('recipe_tools__tool_id__tools__id');
 
   $$ToolsTableProcessedTableManager get toolId {
-    final $_column = $_itemColumn<int>('tool_id')!;
+    final $_column = $_itemColumn<String>('tool_id')!;
 
     final manager = $$ToolsTableTableManager(
       $_db,
@@ -8997,6 +9615,11 @@ class $$RecipeToolsTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$RecipesTableFilterComposer get recipeId {
     final $$RecipesTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -9053,6 +9676,11 @@ class $$RecipeToolsTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$RecipesTableOrderingComposer get recipeId {
     final $$RecipesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -9109,6 +9737,9 @@ class $$RecipeToolsTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
   $$RecipesTableAnnotationComposer get recipeId {
     final $$RecipesTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -9184,20 +9815,24 @@ class $$RecipeToolsTableTableManager
               $$RecipeToolsTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
-                Value<int> recipeId = const Value.absent(),
-                Value<int> toolId = const Value.absent(),
+                Value<String> id = const Value.absent(),
+                Value<String> recipeId = const Value.absent(),
+                Value<String> toolId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RecipeToolsCompanion(
+                id: id,
                 recipeId: recipeId,
                 toolId: toolId,
                 rowid: rowid,
               ),
           createCompanionCallback:
               ({
-                required int recipeId,
-                required int toolId,
+                Value<String> id = const Value.absent(),
+                required String recipeId,
+                required String toolId,
                 Value<int> rowid = const Value.absent(),
               }) => RecipeToolsCompanion.insert(
+                id: id,
                 recipeId: recipeId,
                 toolId: toolId,
                 rowid: rowid,
@@ -9280,17 +9915,19 @@ typedef $$RecipeToolsTableProcessedTableManager =
     >;
 typedef $$BatchSessionsTableCreateCompanionBuilder =
     BatchSessionsCompanion Function({
-      Value<int> id,
+      Value<String> id,
       required DateTime cookedOn,
       required DateTime coversFrom,
       required DateTime coversTo,
+      Value<int> rowid,
     });
 typedef $$BatchSessionsTableUpdateCompanionBuilder =
     BatchSessionsCompanion Function({
-      Value<int> id,
+      Value<String> id,
       Value<DateTime> cookedOn,
       Value<DateTime> coversFrom,
       Value<DateTime> coversTo,
+      Value<int> rowid,
     });
 
 final class $$BatchSessionsTableReferences
@@ -9311,7 +9948,7 @@ final class $$BatchSessionsTableReferences
     final manager = $$BatchItemsTableTableManager(
       $_db,
       $_db.batchItems,
-    ).filter((f) => f.batchSessionId.id.sqlEquals($_itemColumn<int>('id')!));
+    ).filter((f) => f.batchSessionId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_batchItemsRefsTable($_db));
     return ProcessedTableManager(
@@ -9329,7 +9966,7 @@ class $$BatchSessionsTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnFilters<int> get id => $composableBuilder(
+  ColumnFilters<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnFilters(column),
   );
@@ -9384,7 +10021,7 @@ class $$BatchSessionsTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnOrderings<int> get id => $composableBuilder(
+  ColumnOrderings<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
   );
@@ -9414,7 +10051,7 @@ class $$BatchSessionsTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<int> get id =>
+  GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
   GeneratedColumn<DateTime> get cookedOn =>
@@ -9482,27 +10119,31 @@ class $$BatchSessionsTableTableManager
               $$BatchSessionsTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
-                Value<int> id = const Value.absent(),
+                Value<String> id = const Value.absent(),
                 Value<DateTime> cookedOn = const Value.absent(),
                 Value<DateTime> coversFrom = const Value.absent(),
                 Value<DateTime> coversTo = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
               }) => BatchSessionsCompanion(
                 id: id,
                 cookedOn: cookedOn,
                 coversFrom: coversFrom,
                 coversTo: coversTo,
+                rowid: rowid,
               ),
           createCompanionCallback:
               ({
-                Value<int> id = const Value.absent(),
+                Value<String> id = const Value.absent(),
                 required DateTime cookedOn,
                 required DateTime coversFrom,
                 required DateTime coversTo,
+                Value<int> rowid = const Value.absent(),
               }) => BatchSessionsCompanion.insert(
                 id: id,
                 cookedOn: cookedOn,
                 coversFrom: coversFrom,
                 coversTo: coversTo,
+                rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -9563,18 +10204,20 @@ typedef $$BatchSessionsTableProcessedTableManager =
       PrefetchHooks Function({bool batchItemsRefs})
     >;
 typedef $$BatchItemsTableCreateCompanionBuilder = BatchItemsCompanion Function({
-  Value<int> id,
-  required int batchSessionId,
-  required int recipeId,
+  Value<String> id,
+  required String batchSessionId,
+  required String recipeId,
   required double rawTotalG,
   required double cookedTotalG,
+  Value<int> rowid,
 });
 typedef $$BatchItemsTableUpdateCompanionBuilder = BatchItemsCompanion Function({
-  Value<int> id,
-  Value<int> batchSessionId,
-  Value<int> recipeId,
+  Value<String> id,
+  Value<String> batchSessionId,
+  Value<String> recipeId,
   Value<double> rawTotalG,
   Value<double> cookedTotalG,
+  Value<int> rowid,
 });
 
 final class $$BatchItemsTableReferences
@@ -9586,7 +10229,7 @@ final class $$BatchItemsTableReferences
       .createAlias('batch_items__batch_session_id__batch_sessions__id');
 
   $$BatchSessionsTableProcessedTableManager get batchSessionId {
-    final $_column = $_itemColumn<int>('batch_session_id')!;
+    final $_column = $_itemColumn<String>('batch_session_id')!;
 
     final manager = $$BatchSessionsTableTableManager(
       $_db,
@@ -9603,7 +10246,7 @@ final class $$BatchItemsTableReferences
       db.recipes.createAlias('batch_items__recipe_id__recipes__id');
 
   $$RecipesTableProcessedTableManager get recipeId {
-    final $_column = $_itemColumn<int>('recipe_id')!;
+    final $_column = $_itemColumn<String>('recipe_id')!;
 
     final manager = $$RecipesTableTableManager(
       $_db,
@@ -9626,7 +10269,7 @@ final class $$BatchItemsTableReferences
     final manager = $$MealComponentsTableTableManager(
       $_db,
       $_db.mealComponents,
-    ).filter((f) => f.batchItemId.id.sqlEquals($_itemColumn<int>('id')!));
+    ).filter((f) => f.batchItemId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_mealComponentsRefsTable($_db));
     return ProcessedTableManager(
@@ -9644,7 +10287,7 @@ class $$BatchItemsTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnFilters<int> get id => $composableBuilder(
+  ColumnFilters<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnFilters(column),
   );
@@ -9740,7 +10383,7 @@ class $$BatchItemsTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnOrderings<int> get id => $composableBuilder(
+  ColumnOrderings<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
   );
@@ -9811,7 +10454,7 @@ class $$BatchItemsTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<int> get id =>
+  GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
   GeneratedColumn<double> get rawTotalG =>
@@ -9926,31 +10569,35 @@ class $$BatchItemsTableTableManager
               $$BatchItemsTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
-                Value<int> id = const Value.absent(),
-                Value<int> batchSessionId = const Value.absent(),
-                Value<int> recipeId = const Value.absent(),
+                Value<String> id = const Value.absent(),
+                Value<String> batchSessionId = const Value.absent(),
+                Value<String> recipeId = const Value.absent(),
                 Value<double> rawTotalG = const Value.absent(),
                 Value<double> cookedTotalG = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
               }) => BatchItemsCompanion(
                 id: id,
                 batchSessionId: batchSessionId,
                 recipeId: recipeId,
                 rawTotalG: rawTotalG,
                 cookedTotalG: cookedTotalG,
+                rowid: rowid,
               ),
           createCompanionCallback:
               ({
-                Value<int> id = const Value.absent(),
-                required int batchSessionId,
-                required int recipeId,
+                Value<String> id = const Value.absent(),
+                required String batchSessionId,
+                required String recipeId,
                 required double rawTotalG,
                 required double cookedTotalG,
+                Value<int> rowid = const Value.absent(),
               }) => BatchItemsCompanion.insert(
                 id: id,
                 batchSessionId: batchSessionId,
                 recipeId: recipeId,
                 rawTotalG: rawTotalG,
                 cookedTotalG: cookedTotalG,
+                rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -10062,16 +10709,18 @@ typedef $$BatchItemsTableProcessedTableManager =
       })
     >;
 typedef $$MealLogsTableCreateCompanionBuilder = MealLogsCompanion Function({
-  Value<int> id,
+  Value<String> id,
   required DateTime date,
   required int slot,
   required DayType dayType,
+  Value<int> rowid,
 });
 typedef $$MealLogsTableUpdateCompanionBuilder = MealLogsCompanion Function({
-  Value<int> id,
+  Value<String> id,
   Value<DateTime> date,
   Value<int> slot,
   Value<DayType> dayType,
+  Value<int> rowid,
 });
 
 final class $$MealLogsTableReferences
@@ -10088,7 +10737,7 @@ final class $$MealLogsTableReferences
     final manager = $$MealComponentsTableTableManager(
       $_db,
       $_db.mealComponents,
-    ).filter((f) => f.mealLogId.id.sqlEquals($_itemColumn<int>('id')!));
+    ).filter((f) => f.mealLogId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_mealComponentsRefsTable($_db));
     return ProcessedTableManager(
@@ -10106,7 +10755,7 @@ class $$MealLogsTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnFilters<int> get id => $composableBuilder(
+  ColumnFilters<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnFilters(column),
   );
@@ -10162,7 +10811,7 @@ class $$MealLogsTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnOrderings<int> get id => $composableBuilder(
+  ColumnOrderings<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
   );
@@ -10192,7 +10841,7 @@ class $$MealLogsTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<int> get id =>
+  GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
   GeneratedColumn<DateTime> get date =>
@@ -10258,27 +10907,31 @@ class $$MealLogsTableTableManager
               $$MealLogsTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
-                Value<int> id = const Value.absent(),
+                Value<String> id = const Value.absent(),
                 Value<DateTime> date = const Value.absent(),
                 Value<int> slot = const Value.absent(),
                 Value<DayType> dayType = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
               }) => MealLogsCompanion(
                 id: id,
                 date: date,
                 slot: slot,
                 dayType: dayType,
+                rowid: rowid,
               ),
           createCompanionCallback:
               ({
-                Value<int> id = const Value.absent(),
+                Value<String> id = const Value.absent(),
                 required DateTime date,
                 required int slot,
                 required DayType dayType,
+                Value<int> rowid = const Value.absent(),
               }) => MealLogsCompanion.insert(
                 id: id,
                 date: date,
                 slot: slot,
                 dayType: dayType,
+                rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -10339,19 +10992,21 @@ typedef $$MealLogsTableProcessedTableManager =
     >;
 typedef $$MealComponentsTableCreateCompanionBuilder =
     MealComponentsCompanion Function({
-      Value<int> id,
-      required int mealLogId,
-      Value<int?> batchItemId,
-      Value<int?> ingredientId,
+      Value<String> id,
+      required String mealLogId,
+      Value<String?> batchItemId,
+      Value<String?> ingredientId,
       required double grams,
+      Value<int> rowid,
     });
 typedef $$MealComponentsTableUpdateCompanionBuilder =
     MealComponentsCompanion Function({
-      Value<int> id,
-      Value<int> mealLogId,
-      Value<int?> batchItemId,
-      Value<int?> ingredientId,
+      Value<String> id,
+      Value<String> mealLogId,
+      Value<String?> batchItemId,
+      Value<String?> ingredientId,
       Value<double> grams,
+      Value<int> rowid,
     });
 
 final class $$MealComponentsTableReferences
@@ -10366,7 +11021,7 @@ final class $$MealComponentsTableReferences
       db.mealLogs.createAlias('meal_components__meal_log_id__meal_logs__id');
 
   $$MealLogsTableProcessedTableManager get mealLogId {
-    final $_column = $_itemColumn<int>('meal_log_id')!;
+    final $_column = $_itemColumn<String>('meal_log_id')!;
 
     final manager = $$MealLogsTableTableManager(
       $_db,
@@ -10383,7 +11038,7 @@ final class $$MealComponentsTableReferences
       .createAlias('meal_components__batch_item_id__batch_items__id');
 
   $$BatchItemsTableProcessedTableManager? get batchItemId {
-    final $_column = $_itemColumn<int>('batch_item_id');
+    final $_column = $_itemColumn<String>('batch_item_id');
     if ($_column == null) return null;
     final manager = $$BatchItemsTableTableManager(
       $_db,
@@ -10401,7 +11056,7 @@ final class $$MealComponentsTableReferences
       .createAlias('meal_components__ingredient_id__ingredients__id');
 
   $$IngredientsTableProcessedTableManager? get ingredientId {
-    final $_column = $_itemColumn<int>('ingredient_id');
+    final $_column = $_itemColumn<String>('ingredient_id');
     if ($_column == null) return null;
     final manager = $$IngredientsTableTableManager(
       $_db,
@@ -10424,7 +11079,7 @@ class $$MealComponentsTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnFilters<int> get id => $composableBuilder(
+  ColumnFilters<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnFilters(column),
   );
@@ -10513,7 +11168,7 @@ class $$MealComponentsTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnOrderings<int> get id => $composableBuilder(
+  ColumnOrderings<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
   );
@@ -10602,7 +11257,7 @@ class $$MealComponentsTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<int> get id =>
+  GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
   GeneratedColumn<double> get grams =>
@@ -10712,31 +11367,35 @@ class $$MealComponentsTableTableManager
               $$MealComponentsTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
-                Value<int> id = const Value.absent(),
-                Value<int> mealLogId = const Value.absent(),
-                Value<int?> batchItemId = const Value.absent(),
-                Value<int?> ingredientId = const Value.absent(),
+                Value<String> id = const Value.absent(),
+                Value<String> mealLogId = const Value.absent(),
+                Value<String?> batchItemId = const Value.absent(),
+                Value<String?> ingredientId = const Value.absent(),
                 Value<double> grams = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
               }) => MealComponentsCompanion(
                 id: id,
                 mealLogId: mealLogId,
                 batchItemId: batchItemId,
                 ingredientId: ingredientId,
                 grams: grams,
+                rowid: rowid,
               ),
           createCompanionCallback:
               ({
-                Value<int> id = const Value.absent(),
-                required int mealLogId,
-                Value<int?> batchItemId = const Value.absent(),
-                Value<int?> ingredientId = const Value.absent(),
+                Value<String> id = const Value.absent(),
+                required String mealLogId,
+                Value<String?> batchItemId = const Value.absent(),
+                Value<String?> ingredientId = const Value.absent(),
                 required double grams,
+                Value<int> rowid = const Value.absent(),
               }) => MealComponentsCompanion.insert(
                 id: id,
                 mealLogId: mealLogId,
                 batchItemId: batchItemId,
                 ingredientId: ingredientId,
                 grams: grams,
+                rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -10832,17 +11491,19 @@ typedef $$MealComponentsTableProcessedTableManager =
     >;
 typedef $$HydrationLogsTableCreateCompanionBuilder =
     HydrationLogsCompanion Function({
-      Value<int> id,
+      Value<String> id,
       required DateTime date,
       required int ml,
       Value<DateTime> loggedAt,
+      Value<int> rowid,
     });
 typedef $$HydrationLogsTableUpdateCompanionBuilder =
     HydrationLogsCompanion Function({
-      Value<int> id,
+      Value<String> id,
       Value<DateTime> date,
       Value<int> ml,
       Value<DateTime> loggedAt,
+      Value<int> rowid,
     });
 
 class $$HydrationLogsTableFilterComposer
@@ -10854,7 +11515,7 @@ class $$HydrationLogsTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnFilters<int> get id => $composableBuilder(
+  ColumnFilters<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnFilters(column),
   );
@@ -10884,7 +11545,7 @@ class $$HydrationLogsTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnOrderings<int> get id => $composableBuilder(
+  ColumnOrderings<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
   );
@@ -10914,7 +11575,7 @@ class $$HydrationLogsTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<int> get id =>
+  GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
   GeneratedColumn<DateTime> get date =>
@@ -10958,27 +11619,31 @@ class $$HydrationLogsTableTableManager
               $$HydrationLogsTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
-                Value<int> id = const Value.absent(),
+                Value<String> id = const Value.absent(),
                 Value<DateTime> date = const Value.absent(),
                 Value<int> ml = const Value.absent(),
                 Value<DateTime> loggedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
               }) => HydrationLogsCompanion(
                 id: id,
                 date: date,
                 ml: ml,
                 loggedAt: loggedAt,
+                rowid: rowid,
               ),
           createCompanionCallback:
               ({
-                Value<int> id = const Value.absent(),
+                Value<String> id = const Value.absent(),
                 required DateTime date,
                 required int ml,
                 Value<DateTime> loggedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
               }) => HydrationLogsCompanion.insert(
                 id: id,
                 date: date,
                 ml: ml,
                 loggedAt: loggedAt,
+                rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -11015,12 +11680,14 @@ typedef $$HydrationLogsTableProcessedTableManager =
       PrefetchHooks Function()
     >;
 typedef $$DayLogsTableCreateCompanionBuilder = DayLogsCompanion Function({
+  Value<String> id,
   required DateTime date,
   Value<int> fruitPortions,
   Value<int> vegPortions,
   Value<int> rowid,
 });
 typedef $$DayLogsTableUpdateCompanionBuilder = DayLogsCompanion Function({
+  Value<String> id,
   Value<DateTime> date,
   Value<int> fruitPortions,
   Value<int> vegPortions,
@@ -11036,6 +11703,11 @@ class $$DayLogsTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<DateTime> get date => $composableBuilder(
     column: $table.date,
     builder: (column) => ColumnFilters(column),
@@ -11061,6 +11733,11 @@ class $$DayLogsTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get date => $composableBuilder(
     column: $table.date,
     builder: (column) => ColumnOrderings(column),
@@ -11086,6 +11763,9 @@ class $$DayLogsTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
   GeneratedColumn<DateTime> get date =>
       $composableBuilder(column: $table.date, builder: (column) => column);
 
@@ -11128,11 +11808,13 @@ class $$DayLogsTableTableManager
               $$DayLogsTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
+                Value<String> id = const Value.absent(),
                 Value<DateTime> date = const Value.absent(),
                 Value<int> fruitPortions = const Value.absent(),
                 Value<int> vegPortions = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DayLogsCompanion(
+                id: id,
                 date: date,
                 fruitPortions: fruitPortions,
                 vegPortions: vegPortions,
@@ -11140,11 +11822,13 @@ class $$DayLogsTableTableManager
               ),
           createCompanionCallback:
               ({
+                Value<String> id = const Value.absent(),
                 required DateTime date,
                 Value<int> fruitPortions = const Value.absent(),
                 Value<int> vegPortions = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DayLogsCompanion.insert(
+                id: id,
                 date: date,
                 fruitPortions: fruitPortions,
                 vegPortions: vegPortions,
@@ -11183,12 +11867,14 @@ typedef $$DayLogsTableProcessedTableManager =
     >;
 typedef $$AppSettingsTableCreateCompanionBuilder =
     AppSettingsCompanion Function({
+      Value<String> id,
       required String key,
       required String value,
       Value<int> rowid,
     });
 typedef $$AppSettingsTableUpdateCompanionBuilder =
     AppSettingsCompanion Function({
+      Value<String> id,
       Value<String> key,
       Value<String> value,
       Value<int> rowid,
@@ -11203,6 +11889,11 @@ class $$AppSettingsTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get key => $composableBuilder(
     column: $table.key,
     builder: (column) => ColumnFilters(column),
@@ -11223,6 +11914,11 @@ class $$AppSettingsTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get key => $composableBuilder(
     column: $table.key,
     builder: (column) => ColumnOrderings(column),
@@ -11243,6 +11939,9 @@ class $$AppSettingsTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
   GeneratedColumn<String> get key =>
       $composableBuilder(column: $table.key, builder: (column) => column);
 
@@ -11279,17 +11978,26 @@ class $$AppSettingsTableTableManager
               $$AppSettingsTableOrderingComposer($db: db, $table: table),
           createComputedFieldComposer: () =>
               $$AppSettingsTableAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback: ({
-            Value<String> key = const Value.absent(),
-            Value<String> value = const Value.absent(),
-            Value<int> rowid = const Value.absent(),
-          }) => AppSettingsCompanion(key: key, value: value, rowid: rowid),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> key = const Value.absent(),
+                Value<String> value = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AppSettingsCompanion(
+                id: id,
+                key: key,
+                value: value,
+                rowid: rowid,
+              ),
           createCompanionCallback:
               ({
+                Value<String> id = const Value.absent(),
                 required String key,
                 required String value,
                 Value<int> rowid = const Value.absent(),
               }) => AppSettingsCompanion.insert(
+                id: id,
                 key: key,
                 value: value,
                 rowid: rowid,

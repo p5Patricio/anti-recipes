@@ -40,7 +40,7 @@ final recipeSummariesProvider = Provider<AsyncValue<List<RecipeSummary>>>((
   if (recipes.hasError) return AsyncError(recipes.error!, recipes.stackTrace!);
   if (lines.hasError) return AsyncError(lines.error!, lines.stackTrace!);
   if (!recipes.hasValue || !lines.hasValue) return const AsyncLoading();
-  final byRecipe = <int, List<RawIngredient>>{};
+  final byRecipe = <String, List<RawIngredient>>{};
   for (final l in lines.requireValue) {
     byRecipe
         .putIfAbsent(l.recipeId, () => [])
@@ -57,7 +57,7 @@ final recipeSummariesProvider = Provider<AsyncValue<List<RecipeSummary>>>((
 
 /// Detail reloads whenever the recipe table or any recipe line changes.
 final recipeDetailProvider = FutureProvider.autoDispose
-    .family<RecipeDetail?, int>((ref, id) {
+    .family<RecipeDetail?, String>((ref, id) {
       ref.watch(recipesProvider);
       ref.watch(recipeLinesProvider);
       return ref.watch(recipesDaoProvider).getRecipeDetail(id);

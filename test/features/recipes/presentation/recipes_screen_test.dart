@@ -1,6 +1,8 @@
 import 'package:anti_recipes/core/database/app_database.dart';
+import 'package:anti_recipes/core/ids/uuid.dart';
 import 'package:anti_recipes/features/recipes/domain/recipe_kind.dart';
 import 'package:anti_recipes/features/recipes/presentation/recipes_screen.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,9 +20,9 @@ void main() {
   Future<void> pumpScreen(WidgetTester tester) =>
       pumpWithDb(tester, db, const RecipesScreen());
 
-  Future<int> ingredientId(String name) => ingredientIdByName(db, name);
+  Future<String> ingredientId(String name) => ingredientIdByName(db, name);
 
-  Future<int> seedRecipe(
+  Future<String> seedRecipe(
     String name, {
     RecipeKind kind = RecipeKind.proteinBase,
     double yieldFactor = 0.75,
@@ -181,10 +183,12 @@ void main() {
 
   uiTest('a recipe used by a batch cannot be deleted', (tester) async {
     final id = await seedRecipe('Grilled chicken');
-    final session = await db
+    final session = newUuid();
+    await db
         .into(db.batchSessions)
         .insert(
           BatchSessionsCompanion.insert(
+            id: Value(session),
             cookedOn: DateTime(2026, 1, 1),
             coversFrom: DateTime(2026, 1, 1),
             coversTo: DateTime(2026, 1, 4),

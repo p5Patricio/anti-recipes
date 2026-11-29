@@ -35,8 +35,8 @@ class StepEditorCard extends StatelessWidget {
   final TextEditingController tempC;
   final TextEditingController minutes;
   final List<Tool> tools;
-  final int? toolId;
-  final ValueChanged<int?> onToolChanged;
+  final String? toolId;
+  final ValueChanged<String?> onToolChanged;
 
   /// Null disables the button (first / last step).
   final VoidCallback? onMoveUp;
@@ -117,7 +117,7 @@ class StepEditorCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            DropdownButtonFormField<int?>(
+            DropdownButtonFormField<String?>(
               key: Key('step-tool-$index'),
               initialValue: toolId,
               isExpanded: true,
@@ -125,12 +125,12 @@ class StepEditorCard extends StatelessWidget {
                 labelText: context.l10n.recipesFieldToolOptional,
               ),
               items: [
-                DropdownMenuItem<int?>(
+                DropdownMenuItem<String?>(
                   value: null,
                   child: Text(context.l10n.recipesToolNone),
                 ),
                 for (final t in tools)
-                  DropdownMenuItem<int?>(value: t.id, child: Text(t.name)),
+                  DropdownMenuItem<String?>(value: t.id, child: Text(t.name)),
               ],
               onChanged: onToolChanged,
             ),

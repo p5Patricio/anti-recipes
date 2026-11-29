@@ -15,7 +15,7 @@ class IngredientPickerSheet extends StatefulWidget {
   final List<Ingredient> ingredients;
 
   /// Ingredients already on the recipe; they cannot be picked twice.
-  final Set<int> excludeIds;
+  final Set<String> excludeIds;
 
   @override
   State<IngredientPickerSheet> createState() => _IngredientPickerSheetState();

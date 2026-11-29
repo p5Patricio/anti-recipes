@@ -17,7 +17,7 @@ import '../../../helpers/ui_helpers.dart';
 
 void main() {
   late AppDatabase db;
-  late int chicken;
+  late String chicken;
 
   /// 400 g raw chicken, yield 0.75: 0.225 g protein per raw gram.
   setUp(() async {
@@ -63,7 +63,7 @@ void main() {
     expect(find.text('Days to cover'), findsNothing);
   });
 
-  Future<int> seedRecipeOf(
+  Future<String> seedRecipeOf(
     String name,
     RecipeKind kind,
     double yieldFactor,
@@ -83,7 +83,7 @@ void main() {
     ),
   );
 
-  Future<void> pickRecipe(WidgetTester tester, String role, int id) async {
+  Future<void> pickRecipe(WidgetTester tester, String role, String id) async {
     await tapKey(tester, 'pick-role-$role');
     await tapKey(tester, 'pick-recipe-$id');
   }
@@ -292,7 +292,7 @@ void main() {
     expect(find.text('Protein'), findsOneWidget);
     expect(find.text('0 of 3 checked'), findsOneWidget);
 
-    Checkbox box(int id) => tester.widget<Checkbox>(
+    Checkbox box(String id) => tester.widget<Checkbox>(
       find.descendant(
         of: find.byKey(Key('shop-item-$id')),
         matching: find.byType(Checkbox),
@@ -386,9 +386,9 @@ void main() {
       // 3. Verify SQLite DB row content
       final planRaw = await db.settingsDao.getSetting('active_plan_selection');
       expect(planRaw, contains('"dayCount":2'));
-      expect(planRaw, contains('"proteinBase":$chicken'));
+      expect(planRaw, contains('"proteinBase":"$chicken"'));
       final shopRaw = await db.settingsDao.getSetting('shopping_checked_ids');
-      expect(shopRaw, contains('$chickenBreast'));
+      expect(shopRaw, contains('"$chickenBreast"'));
 
       // 4. Simulate app restart: unmount tree and re-pump with same db
       await tester.pumpWidget(const SizedBox());

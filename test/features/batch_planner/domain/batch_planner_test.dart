@@ -130,10 +130,10 @@ void main() {
 
     test('changes the raw weight of a side sized in cooked grams', () {
       PlanRecipe broccoli(double yieldFactor) => PlanRecipe(
-        id: 5,
+        id: 'rec-5',
         name: 'Roasted broccoli',
         yieldFactor: yieldFactor,
-        lines: [line(5, 'Broccoli', 'vegetable', broccoliPer100, 200)],
+        lines: [line('ing-5', 'Broccoli', 'vegetable', broccoliPer100, 200)],
       );
       PlanComponent side(double yieldFactor) => PlanComponent(
         role: PlanRole.vegetable,
@@ -158,10 +158,13 @@ void main() {
     // Protein base that also carries carbs: 0.23 g protein and 0.04375 g
     // carbs per cooked gram.
     final chickenAndPotato = PlanRecipe(
-      id: 1,
+      id: 'rec-1',
       name: 'Chicken and potato',
       yieldFactor: 0.8,
-      lines: [chickenLine(), line(4, 'Potato', 'carb', potatoPer100, 100)],
+      lines: [
+        chickenLine(),
+        line('ing-4', 'Potato', 'carb', potatoPer100, 100),
+      ],
     );
 
     test('accounts for what each base contributes to the other need', () {
@@ -193,7 +196,7 @@ void main() {
           components: [protein(chickenAndPotato), carb(riceRecipe())],
           leftovers: const [
             PantryLeftover(
-              batchItemId: 1,
+              batchItemId: 'batch-1',
               name: 'Cooked rice',
               remainingG: 500,
               perCookedGram: Nutrients(proteinG: 0.0284, carbsG: 0.32),
@@ -213,12 +216,12 @@ void main() {
       // 0.148 g protein and 0.4 g carbs per cooked gram: sizing it for
       // protein alone already exceeds the carb target.
       final rich = PlanRecipe(
-        id: 1,
+        id: 'rec-1',
         name: 'Rice and chicken',
         yieldFactor: 1,
         lines: [
-          line(1, 'Chicken breast', 'protein', chickenPer100, 100),
-          line(2, 'White rice', 'carb', ricePer100, 100),
+          line('ing-1', 'Chicken breast', 'protein', chickenPer100, 100),
+          line('ing-2', 'White rice', 'carb', ricePer100, 100),
         ],
       );
       final plan = planner.plan(
@@ -238,12 +241,12 @@ void main() {
       // Lentil-like carb base: 0.625 g protein per gram of carbs, above the
       // block's 0.57 protein-to-carb ratio.
       final lentils = PlanRecipe(
-        id: 2,
+        id: 'rec-2',
         name: 'Lentils',
         yieldFactor: 1,
         lines: [
           line(
-            6,
+            'ing-6',
             'Lentils',
             'carb',
             const Nutrients(kcal: 350, proteinG: 25, carbsG: 40),
@@ -270,7 +273,7 @@ void main() {
             PlanComponent(
               role: PlanRole.proteinBase,
               recipe: PlanRecipe(
-                id: 7,
+                id: 'rec-7',
                 name: 'Plain oil',
                 yieldFactor: 1,
                 lines: [oilLine(100)],
@@ -292,7 +295,7 @@ void main() {
           components: [protein(chickenRecipe())],
           leftovers: const [
             PantryLeftover(
-              batchItemId: 9,
+              batchItemId: 'batch-9',
               name: 'Grilled chicken',
               remainingG: 300,
               perCookedGram: Nutrients(proteinG: 0.3),
@@ -314,7 +317,7 @@ void main() {
           components: [protein(chickenRecipe())],
           leftovers: const [
             PantryLeftover(
-              batchItemId: 9,
+              batchItemId: 'batch-9',
               name: 'Grilled chicken',
               remainingG: 2000,
               perCookedGram: Nutrients(proteinG: 0.3),
@@ -334,7 +337,7 @@ void main() {
           components: [protein(chickenRecipe())],
           fresh: [
             FreshAddition(
-              ingredientId: 8,
+              ingredientId: 'ing-8',
               name: 'Banana',
               category: 'fruit',
               per100: bananaPer100,
@@ -364,12 +367,12 @@ void main() {
             PlanComponent(
               role: PlanRole.sauce,
               recipe: PlanRecipe(
-                id: 5,
+                id: 'rec-5',
                 name: 'Tomato sauce',
                 yieldFactor: 1,
                 lines: [
                   line(
-                    5,
+                    'ing-5',
                     'Tomato',
                     'vegetable',
                     const Nutrients(kcal: 20, proteinG: 1, carbsG: 4),
@@ -404,7 +407,7 @@ void main() {
           components: [
             protein(
               PlanRecipe(
-                id: 1,
+                id: 'rec-1',
                 name: 'Chicken with oil',
                 yieldFactor: 0.7,
                 lines: [chickenLine(333), oilLine(11)],
@@ -436,7 +439,10 @@ void main() {
     test('rejects two recipes for one role and an empty yield', () {
       expect(
         () => block(
-          components: [protein(chickenRecipe()), protein(chickenRecipe(id: 3))],
+          components: [
+            protein(chickenRecipe()),
+            protein(chickenRecipe(id: 'rec-3')),
+          ],
         ),
         throwsArgumentError,
       );

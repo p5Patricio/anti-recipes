@@ -1,15 +1,20 @@
 import 'dart:convert';
 
 import 'package:anti_recipes/core/database/app_database.dart';
+import 'package:anti_recipes/core/ids/uuid.dart';
 import 'package:anti_recipes/features/backup/data/backup_codec.dart';
 import 'package:anti_recipes/features/backup/data/backup_schema.dart';
 import 'package:anti_recipes/features/backup/data/backup_service.dart';
 import 'package:anti_recipes/features/backup/domain/backup_document.dart';
 import 'package:anti_recipes/features/backup/domain/backup_exception.dart';
 import 'package:anti_recipes/features/backup/presentation/backup_messages.dart';
-import 'package:anti_recipes/l10n/app_localizations_en.dart';
+import 'package:anti_recipes/features/batch_planner/domain/plan_inputs.dart';
+import 'package:anti_recipes/features/batch_planner/presentation/plan_providers.dart';
+import 'package:anti_recipes/features/batch_planner/presentation/shopping_list_screen.dart';
+import 'package:anti_recipes/features/nutrition_targets/domain/day_type.dart';
 import 'package:anti_recipes/features/recipes/data/recipes_dao.dart';
 import 'package:anti_recipes/features/recipes/domain/recipe_kind.dart';
+import 'package:anti_recipes/l10n/app_localizations_en.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -85,10 +90,16 @@ void main() {
           reason: 'populateRichDb must fill ${table.actualTableName}',
         );
         for (final row in exportedRows!) {
+          final map = row as Map<String, dynamic>;
           expect(
-            (row as Map<String, dynamic>).keys.toSet(),
+            map.keys.toSet(),
             table.$columns.map((c) => c.$name).toSet(),
             reason: table.actualTableName,
+          );
+          expect(
+            isValidUuidV4(map['id'] as String),
+            isTrue,
+            reason: '${table.actualTableName}.id must be a UUID v4',
           );
         }
       }
@@ -116,46 +127,45 @@ void main() {
   });
 
   group('export format', () {
-    test('wraps the data in a versioned envelope', () async {
+    test('wraps the data in a version 2 envelope', () async {
       final doc = await exported();
       expect(doc['format'], 'anti-recipes-backup');
-      expect(doc['version'], 1);
+      expect(doc['version'], 2);
       expect(doc['schemaVersion'], source.schemaVersion);
       expect(DateTime.parse(doc['exportedAt'] as String).isUtc, isTrue);
       expect(doc.keys, containsAll(['data']));
     });
 
-    test(
-      'stores enums by name, dates as UTC ISO 8601 and raw numbers',
-      () async {
-        final doc = await exported();
-        final schedule = rows(doc, 'week_schedule_entries').cast<Map>();
-        expect(
-          schedule.firstWhere((r) => r['weekday'] == 3)['day_type'],
-          'training',
-        );
-        expect(
-          schedule.firstWhere((r) => r['weekday'] == 1)['day_type'],
-          'rest',
-        );
+    test('stores enums by name, dates as UTC ISO 8601, text UUID ids and raw numbers', () async {
+      final doc = await exported();
+      final schedule = rows(doc, 'week_schedule_entries').cast<Map>();
+      expect(
+        schedule.firstWhere((r) => r['weekday'] == 3)['day_type'],
+        'training',
+      );
+      expect(schedule.firstWhere((r) => r['weekday'] == 1)['day_type'], 'rest');
 
-        final recipe = rows(doc, 'recipes').cast<Map>().first;
-        expect(recipe['kind'], 'proteinBase');
-        expect(recipe['expected_yield_factor'], 0.72);
-        expect((recipe['created_at'] as String).endsWith('Z'), isTrue);
+      final recipe = rows(
+        doc,
+        'recipes',
+      ).cast<Map>().firstWhere((r) => r['name'] == 'Roast chicken');
+      expect(isValidUuidV4(recipe['id'] as String), isTrue);
+      expect(recipe['kind'], 'proteinBase');
+      expect(recipe['expected_yield_factor'], 0.72);
+      expect((recipe['created_at'] as String).endsWith('Z'), isTrue);
+      expect(recipe['image_path'], isNull);
 
-        expect(rows(doc, 'user_profiles').single['body_weight_kg'], 81.4);
-        expect(
-          rows(doc, 'ingredients').cast<Map>().first['is_fruit'],
-          isA<bool>(),
-        );
-        final hydration = rows(doc, 'hydration_logs').cast<Map>().first;
-        expect(
-          DateTime.parse(hydration['logged_at'] as String),
-          DateTime(2026, 10, 5, 8, 15).toUtc(),
-        );
-      },
-    );
+      expect(rows(doc, 'user_profiles').single['body_weight_kg'], 81.4);
+      expect(
+        rows(doc, 'ingredients').cast<Map>().first['is_fruit'],
+        isA<bool>(),
+      );
+      final hydration = rows(doc, 'hydration_logs').cast<Map>().first;
+      expect(
+        DateTime.parse(hydration['logged_at'] as String),
+        DateTime(2026, 10, 5, 8, 15).toUtc(),
+      );
+    });
 
     test('describes counts and builds the file name', () {
       final l10n = AppLocalizationsEn();
@@ -196,17 +206,20 @@ void main() {
       },
     );
 
-    test('keeps the data usable: stock, meals and new ids', () async {
+    test('keeps the data usable: stock, meals and new UUID ids', () async {
       await targetService.importJson(await sourceService.exportJson());
 
       final stock = await target.inventoryDao.loadStock();
       expect(stock.map((s) => s.recipeName), contains('Roast chicken'));
       expect(await target.mealLogDao.loadDay(monday), hasLength(2));
-      // Autoincrement continues after the imported maximum.
+      final existingIds = (await target.select(target.recipes).get())
+          .map((r) => r.id)
+          .toSet();
       final id = await target.recipesDao.saveRecipe(
         const RecipeDraft(name: 'Garlic sauce', kind: RecipeKind.sauce),
       );
-      expect(id, greaterThan(2));
+      expect(isValidUuidV4(id), isTrue);
+      expect(existingIds, isNot(contains(id)));
     });
 
     test('replaces seeded rows instead of merging with them', () async {
@@ -242,10 +255,155 @@ void main() {
     });
   });
 
+  group('v1 backup import', () {
+    test('imports a v1 (integer id) backup, remaps all ids and app_settings to UUIDs', () async {
+      final v1Json = jsonEncode(sampleV1BackupDocument());
+      final inspected = targetService.inspect(v1Json);
+      expect(inspected.version, 1);
+      expect(inspected.schemaVersion, 3);
+      expect(inspected.rowCounts['recipes'], 2);
+
+      final result = await targetService.importJson(v1Json);
+      expect(result.rowCounts['recipes'], 2);
+      expect(result.rowCounts['ingredients'], 3);
+      expect(result.rowCounts['tools'], 2);
+      expect(result.rowCounts['meal_logs'], 2);
+      expect(result.rowCounts['meal_components'], 3);
+      expect(result.rowCounts['app_settings'], 3);
+
+      // Profile and schedule
+      expect(await target.targetsDao.loadBodyWeightKg(), 81.4);
+      expect((await target.targetsDao.loadPlan())!.proteinGPerDay, 172.5);
+      expect(
+        (await target.targetsDao.loadSchedule())!.days[3],
+        DayType.training,
+      );
+
+      // Recipes and children
+      final recipes = await target.select(target.recipes).get();
+      final chicken = recipes.singleWhere((r) => r.name == 'Roast chicken');
+      final lentilRice = recipes.singleWhere((r) => r.name == 'Lentil rice');
+      expect(isValidUuidV4(chicken.id), isTrue);
+      expect(isValidUuidV4(lentilRice.id), isTrue);
+
+      final detail = (await target.recipesDao.getRecipeDetail(chicken.id))!;
+      expect(detail.ingredients.single.ingredient.name, 'Chicken breast');
+      expect(detail.ingredients.single.rawG, 800.0);
+      expect(detail.tools.map((t) => t.name).toSet(), {'Oven', 'Blender'});
+      final oven = (await (target.select(
+        target.tools,
+      )..where((t) => t.name.equals('Oven'))).getSingle());
+      expect(detail.steps.first.toolId, oven.id);
+      expect(detail.steps.last.toolId, isNull);
+
+      // Stock and meals
+      final stock = await target.inventoryDao.loadStock();
+      final chickenStock = stock.singleWhere(
+        (s) => s.recipeName == 'Roast chicken',
+      );
+      expect(chickenStock.remainingG, closeTo(1150 - 180, 1e-9));
+      final meals = await target.mealLogDao.loadDay(monday);
+      expect(meals, hasLength(2));
+      expect(meals[0].components.map((c) => (c.label, c.grams)).toSet(), {
+        ('Roast chicken', 180.0),
+        ('Lentil rice', 220.0),
+      });
+      expect(meals[1].components.single.label, 'Chicken breast');
+      expect(meals[1].components.single.grams, 150.5);
+      expect(await target.mealLogDao.watchHydrationMl(monday).first, 1250);
+      final servings = await target.mealLogDao.watchServings(monday).first;
+      expect((servings.fruit, servings.veg), (2, 3));
+
+      // app_settings remapped to new UUIDs and dangling targets dropped
+      expect(await target.settingsDao.getSetting('theme_mode'), 'system');
+      final chickenIng = (await (target.select(
+        target.ingredients,
+      )..where((i) => i.name.equals('Chicken breast'))).getSingle()).id;
+      final riceIng = (await (target.select(
+        target.ingredients,
+      )..where((i) => i.name.equals('White rice'))).getSingle()).id;
+
+      final planSelection = PlanSelection.fromJson(
+        jsonDecode(
+          (await target.settingsDao.getSetting('active_plan_selection'))!,
+        ) as Map<String, dynamic>,
+      );
+      expect(planSelection.recipeIds, {
+        PlanRole.proteinBase: chicken.id,
+        PlanRole.carbBase: lentilRice.id,
+      });
+      expect(planSelection.fresh, [FreshSelection(chickenIng, 50.0)]);
+      expect(planSelection.leftoverIds, {chickenStock.batchItemId});
+
+      final checked = deserializeShoppingChecked(
+        await target.settingsDao.getSetting('shopping_checked_ids'),
+      );
+      expect(checked, {chickenIng, riceIng});
+
+      // Re-exporting the restored database produces a clean v2 backup.
+      final reExport =
+          jsonDecode(await targetService.exportJson()) as Map<String, dynamic>;
+      expect(reExport['version'], 2);
+      expect(reExport['schemaVersion'], 4);
+    });
+
+    test(
+      'v1 schema 1 backup without day_logs and app_settings loads cleanly',
+      () async {
+        final doc = sampleV1BackupDocument(schemaVersion: 1);
+
+        final result = await sourceService.importJson(jsonEncode(doc));
+
+        expect(result.rowCounts['day_logs'], 0);
+        expect(result.rowCounts['app_settings'], 0);
+        expect(await source.select(source.dayLogs).get(), isEmpty);
+        expect(await source.select(source.appSettings).get(), isEmpty);
+        expect(await source.select(source.recipes).get(), hasLength(2));
+      },
+    );
+
+    test('v1 schema 2 backup without app_settings loads cleanly', () async {
+      final doc = sampleV1BackupDocument(schemaVersion: 2);
+
+      final result = await sourceService.importJson(jsonEncode(doc));
+
+      expect(result.rowCounts['app_settings'], 0);
+      expect(await source.select(source.appSettings).get(), isEmpty);
+      expect(await source.select(source.dayLogs).get(), hasLength(1));
+      expect(await source.select(source.recipes).get(), hasLength(2));
+    });
+
+    test('v1 backup with dangling foreign key rolls back cleanly', () async {
+      final doc = sampleV1BackupDocument();
+      ((doc['data']! as Map)['recipe_ingredients'] as List).first['recipe_id'] =
+          9999;
+      await expectRejected(doc, contains('refers to data that is not'));
+    });
+
+    test(
+      'v1 backup with duplicate integer primary key rolls back cleanly',
+      () async {
+        final doc = sampleV1BackupDocument();
+        final recipes = (doc['data']! as Map)['recipes'] as List;
+        recipes.add(
+          Map<String, Object?>.of(recipes.first as Map<String, Object?>),
+        );
+        await expectRejected(doc, contains('duplicate'));
+      },
+    );
+
+    test('v1 backup with non-integer id is rejected before writing', () async {
+      final doc = sampleV1BackupDocument();
+      ((doc['data']! as Map)['tools'] as List).first['id'] = 1.5;
+      await expectRejected(doc, contains('whole number'));
+    });
+  });
+
   group('rejections never leave partial data', () {
     test('a foreign key violation rolls the whole import back', () async {
       final doc = await exported();
-      (rows(doc, 'recipe_ingredients').first as Map)['recipe_id'] = 9999;
+      (rows(doc, 'recipe_ingredients').first as Map)['recipe_id'] =
+          '00000000-0000-4000-8000-000000000000';
       await expectRejected(doc, contains('refers to data that is not'));
     });
 
@@ -278,7 +436,7 @@ void main() {
         ),
       );
 
-      doc['version'] = 2;
+      doc['version'] = 3;
       await expectLater(
         sourceService.importJson(jsonEncode(doc)),
         throwsA(
@@ -288,8 +446,8 @@ void main() {
                 'failure',
                 BackupFailure.newerFormatVersion,
               )
-              .having((e) => e.version, 'version', 2)
-              .having((e) => e.supportedVersion, 'supported', 1),
+              .having((e) => e.version, 'version', 3)
+              .having((e) => e.supportedVersion, 'supported', 2),
         ),
       );
     });
@@ -331,8 +489,8 @@ void main() {
 
     test('a newer file format version', () async {
       final doc = await exported();
-      doc['version'] = 2;
-      await expectRejected(doc, contains('file format 2'));
+      doc['version'] = 3;
+      await expectRejected(doc, contains('file format 3'));
     });
 
     test('a newer database schema version', () async {
@@ -373,6 +531,12 @@ void main() {
       await expectRejected(doc, contains('missing "name"'));
     });
 
+    test('a missing primary key id in v2 is rejected', () async {
+      final doc = await exported();
+      (rows(doc, 'recipes').first as Map).remove('id');
+      await expectRejected(doc, contains('missing "id"'));
+    });
+
     test('values of the wrong type or an unknown enum name', () async {
       var doc = await exported();
       (rows(doc, 'recipes').first as Map)['kind'] = 'dessert';
@@ -391,7 +555,11 @@ void main() {
       await expectRejected(doc, contains('true or false'));
 
       doc = await exported();
-      (rows(doc, 'tools').first as Map)['id'] = 1.5;
+      (rows(doc, 'tools').first as Map)['id'] = 123;
+      await expectRejected(doc, contains('must be text'));
+
+      doc = await exported();
+      (rows(doc, 'hydration_logs').first as Map)['ml'] = 1.5;
       await expectRejected(doc, contains('whole number'));
 
       doc = await exported();
@@ -405,36 +573,6 @@ void main() {
   });
 
   group('older schema versions', () {
-    test('a v1 backup without day_logs loads with the table empty', () async {
-      final doc = await exported();
-      doc['schemaVersion'] = 1;
-      (doc['data'] as Map).remove('day_logs');
-      (doc['data'] as Map).remove('app_settings');
-
-      final result = await sourceService.importJson(jsonEncode(doc));
-
-      expect(result.rowCounts['day_logs'], 0);
-      expect(result.rowCounts['app_settings'], 0);
-      expect(await source.select(source.dayLogs).get(), isEmpty);
-      expect(await source.select(source.appSettings).get(), isEmpty);
-      expect(await source.select(source.recipes).get(), isNotEmpty);
-    });
-
-    test(
-      'a v2 backup without app_settings loads with the table empty',
-      () async {
-        final doc = await exported();
-        doc['schemaVersion'] = 2;
-        (doc['data'] as Map).remove('app_settings');
-
-        final result = await sourceService.importJson(jsonEncode(doc));
-
-        expect(result.rowCounts['app_settings'], 0);
-        expect(await source.select(source.appSettings).get(), isEmpty);
-        expect(await source.select(source.recipes).get(), isNotEmpty);
-      },
-    );
-
     test('a current-version backup must include every table', () async {
       final doc = await exported();
       (doc['data'] as Map).remove('app_settings');

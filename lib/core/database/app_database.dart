@@ -8,6 +8,8 @@ import '../../features/nutrition_targets/domain/day_type.dart';
 import '../../features/nutrition_targets/domain/nutrition_plan.dart';
 import '../../features/recipes/data/recipes_dao.dart';
 import '../../features/recipes/domain/recipe_kind.dart';
+import '../ids/uuid.dart';
+import 'migration_v4.dart';
 import 'settings_dao.dart';
 import 'tables.dart';
 
@@ -41,7 +43,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.open() : super(driftDatabase(name: 'anti_recipes'));
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -50,8 +52,24 @@ class AppDatabase extends _$AppDatabase {
       await _seed();
     },
     onUpgrade: (m, from, to) async {
-      if (from < 2) await m.createTable(dayLogs);
-      if (from < 3) await m.createTable(appSettings);
+      if (from < 2) {
+        await customStatement(
+          'CREATE TABLE IF NOT EXISTS "day_logs" ('
+          '"date" INTEGER NOT NULL PRIMARY KEY, '
+          '"fruit_portions" INTEGER NOT NULL DEFAULT 0, '
+          '"veg_portions" INTEGER NOT NULL DEFAULT 0)',
+        );
+      }
+      if (from < 3) {
+        await customStatement(
+          'CREATE TABLE IF NOT EXISTS "app_settings" ('
+          '"key" TEXT NOT NULL PRIMARY KEY, '
+          '"value" TEXT NOT NULL)',
+        );
+      }
+      if (from < 4) {
+        await migrateV3ToV4(this, m);
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -65,9 +83,10 @@ class AppDatabase extends _$AppDatabase {
 
     await batch((b) {
       b.insertAll(tools, [
-        for (final name in _starterTools) ToolsCompanion.insert(name: name),
+        for (final name in _starterTools)
+          ToolsCompanion.insert(id: Value(newUuid()), name: name),
       ]);
-      b.insertAll(ingredients, _starterIngredients);
+      b.insertAll(ingredients, _starterIngredients());
     });
   }
 }
@@ -93,6 +112,7 @@ IngredientsCompanion _food(
   bool vegetable = false,
   double? servingG,
 }) => IngredientsCompanion.insert(
+  id: Value(newUuid()),
   name: name,
   category: category,
   isFruit: Value(fruit),
@@ -106,7 +126,7 @@ IngredientsCompanion _food(
 );
 
 /// Raw values per 100 g, USDA-like.
-final _starterIngredients = [
+List<IngredientsCompanion> _starterIngredients() => [
   _food(
     'Chicken breast',
     'protein',

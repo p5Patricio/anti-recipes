@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../ids/uuid.dart';
 import 'app_database.dart';
 import 'tables.dart';
 
@@ -19,11 +20,24 @@ class SettingsDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// Sets or updates the setting string for [key].
-  Future<void> setSetting(String key, String value) async {
-    await into(appSettings).insertOnConflictUpdate(
-      AppSettingsCompanion.insert(key: key, value: value),
-    );
-  }
+  Future<void> setSetting(String key, String value) => transaction(() async {
+    final existing = await (select(
+      appSettings,
+    )..where((s) => s.key.equals(key))).getSingleOrNull();
+    if (existing != null) {
+      await (update(appSettings)..where((s) => s.id.equals(existing.id))).write(
+        AppSettingsCompanion(value: Value(value)),
+      );
+    } else {
+      await into(appSettings).insert(
+        AppSettingsCompanion.insert(
+          id: Value(newUuid()),
+          key: key,
+          value: value,
+        ),
+      );
+    }
+  });
 
   /// Deletes the setting stored under [key].
   Future<int> deleteSetting(String key) =>

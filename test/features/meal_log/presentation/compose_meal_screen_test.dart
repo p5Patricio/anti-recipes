@@ -14,7 +14,7 @@ import '../../../helpers/ui_helpers.dart';
 
 void main() {
   late AppDatabase db;
-  late int chickenItem;
+  late String chickenItem;
 
   /// 400 g raw chicken cooked down to 300 g: 0.3 g protein per cooked gram.
   setUp(() async {
@@ -70,7 +70,7 @@ void main() {
     expect(meal.dayType, DayType.training);
     expect(
       meal.components.map((c) => (c.batchItemId, c.ingredientId, c.grams)),
-      [(chickenItem, null, 150.0), (null, egg, 50.0)],
+      unorderedEquals([(chickenItem, null, 150.0), (null, egg, 50.0)]),
     );
     final stock = (await db.inventoryDao.loadStock()).single;
     expect(stock.remainingG, 150);

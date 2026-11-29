@@ -19,7 +19,7 @@ const double _maxYieldFactor = 3;
 class BatchPrefillItem {
   const BatchPrefillItem({required this.recipeId, required this.rawTotalG});
 
-  final int recipeId;
+  final String recipeId;
   final double rawTotalG;
 }
 

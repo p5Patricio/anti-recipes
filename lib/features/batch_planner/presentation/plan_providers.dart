@@ -23,7 +23,7 @@ const defaultSideGramsPerMeal = <PlanRole, double>{
 class FreshSelection {
   const FreshSelection(this.ingredientId, this.gramsPerMeal);
 
-  final int ingredientId;
+  final String ingredientId;
   final double gramsPerMeal;
 
   Map<String, dynamic> toJson() => {
@@ -31,10 +31,13 @@ class FreshSelection {
     'gramsPerMeal': gramsPerMeal,
   };
 
-  factory FreshSelection.fromJson(Map<String, dynamic> json) => FreshSelection(
-    (json['ingredientId'] as num).toInt(),
-    (json['gramsPerMeal'] as num).toDouble(),
-  );
+  factory FreshSelection.fromJson(Map<String, dynamic> json) {
+    final id = json['ingredientId'];
+    if (id is! String || id.isEmpty) {
+      throw const FormatException('ingredientId must be a non-empty string');
+    }
+    return FreshSelection(id, (json['gramsPerMeal'] as num).toDouble());
+  }
 
   @override
   bool operator ==(Object other) =>
@@ -62,22 +65,22 @@ class PlanSelection {
 
   /// 1..[BatchPlanInput.maxPlanDays].
   final int dayCount;
-  final Map<PlanRole, int> recipeIds;
+  final Map<PlanRole, String> recipeIds;
   final Map<PlanRole, double> sideGramsPerMeal;
   final List<FreshSelection> fresh;
 
   /// Batch item ids whose remaining stock counts toward the block.
-  final Set<int> leftoverIds;
+  final Set<String> leftoverIds;
 
   DateTime get to => consecutiveDays(from, dayCount).last;
 
   PlanSelection copyWith({
     DateTime? from,
     int? dayCount,
-    Map<PlanRole, int>? recipeIds,
+    Map<PlanRole, String>? recipeIds,
     Map<PlanRole, double>? sideGramsPerMeal,
     List<FreshSelection>? fresh,
-    Set<int>? leftoverIds,
+    Set<String>? leftoverIds,
   }) => PlanSelection(
     from: from ?? this.from,
     dayCount: dayCount ?? this.dayCount,
@@ -111,14 +114,15 @@ class PlanSelection {
       return fallbackFrom ?? dateOnly(DateTime.now());
     }
 
-    final recipeIds = <PlanRole, int>{};
+    final recipeIds = <PlanRole, String>{};
     if (json['recipeIds'] is Map) {
       for (final entry in (json['recipeIds'] as Map).entries) {
         final role = PlanRole.values
             .where((r) => r.name == entry.key)
             .firstOrNull;
-        if (role != null && entry.value is num) {
-          recipeIds[role] = (entry.value as num).toInt();
+        final value = entry.value;
+        if (role != null && value is String && value.isNotEmpty) {
+          recipeIds[role] = value;
         }
       }
     }
@@ -146,10 +150,10 @@ class PlanSelection {
       }
     }
 
-    final leftoverIds = <int>{};
+    final leftoverIds = <String>{};
     if (json['leftoverIds'] is List) {
       for (final id in json['leftoverIds'] as List) {
-        if (id is num) leftoverIds.add(id.toInt());
+        if (id is String && id.isNotEmpty) leftoverIds.add(id);
       }
     }
 
@@ -214,7 +218,7 @@ class PlanSelectionNotifier extends Notifier<PlanSelection> {
   }
 
   /// Picks [recipeId] for [role], or clears the role when null.
-  void setRecipe(PlanRole role, int? recipeId) {
+  void setRecipe(PlanRole role, String? recipeId) {
     final next = {...state.recipeIds};
     if (recipeId == null) {
       next.remove(role);
@@ -233,7 +237,7 @@ class PlanSelectionNotifier extends Notifier<PlanSelection> {
   }
 
   /// Adds the ingredient, or updates its grams when already present.
-  void setFresh(int ingredientId, double gramsPerMeal) {
+  void setFresh(String ingredientId, double gramsPerMeal) {
     final entry = FreshSelection(ingredientId, gramsPerMeal);
     final exists = state.fresh.any((f) => f.ingredientId == ingredientId);
     state = state.copyWith(
@@ -247,7 +251,7 @@ class PlanSelectionNotifier extends Notifier<PlanSelection> {
     _persist();
   }
 
-  void removeFresh(int ingredientId) {
+  void removeFresh(String ingredientId) {
     state = state.copyWith(
       fresh: [
         for (final f in state.fresh)
@@ -257,7 +261,7 @@ class PlanSelectionNotifier extends Notifier<PlanSelection> {
     _persist();
   }
 
-  void setLeftover(int batchItemId, {required bool use}) {
+  void setLeftover(String batchItemId, {required bool use}) {
     final next = {...state.leftoverIds};
     if (use) {
       next.add(batchItemId);
@@ -275,13 +279,15 @@ final planSelectionProvider =
     );
 
 /// Every recipe with the ingredient identity the planner needs.
-final planRecipesProvider = Provider<AsyncValue<Map<int, PlanRecipe>>>((ref) {
+final planRecipesProvider = Provider<AsyncValue<Map<String, PlanRecipe>>>((
+  ref,
+) {
   final recipes = ref.watch(recipesProvider);
   final lines = ref.watch(recipeLinesProvider);
   if (recipes.hasError) return AsyncError(recipes.error!, recipes.stackTrace!);
   if (lines.hasError) return AsyncError(lines.error!, lines.stackTrace!);
   if (!recipes.hasValue || !lines.hasValue) return const AsyncLoading();
-  final byRecipe = <int, List<PlanIngredientLine>>{};
+  final byRecipe = <String, List<PlanIngredientLine>>{};
   for (final l in lines.requireValue) {
     byRecipe
         .putIfAbsent(l.recipeId, () => [])

@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/database/tables.dart';
+import '../../../core/ids/uuid.dart';
 import '../../../core/nutrition/range.dart';
 import '../domain/day_type.dart';
 import '../domain/nutrition_plan.dart';
@@ -12,13 +13,12 @@ part 'targets_dao.g.dart';
 class TargetsDao extends DatabaseAccessor<AppDatabase> with _$TargetsDaoMixin {
   TargetsDao(super.db);
 
-  static const _profileId = 1;
+  Future<UserProfile?> _loadProfile() =>
+      (select(userProfiles)..limit(1)).getSingleOrNull();
 
   /// Null until a profile and a row for every [DayType] exist.
   Future<NutritionPlan?> loadPlan() async {
-    final profile = await (select(
-      userProfiles,
-    )..where((p) => p.id.equals(_profileId))).getSingleOrNull();
+    final profile = await _loadProfile();
     final rows = await select(dayTypeTargetRows).get();
     if (profile == null || rows.length != DayType.values.length) return null;
     return NutritionPlan(
@@ -51,46 +51,88 @@ class TargetsDao extends DatabaseAccessor<AppDatabase> with _$TargetsDaoMixin {
   ).watch().asyncMap((_) => loadPlan());
 
   Future<void> savePlan(NutritionPlan plan) => transaction(() async {
-    await into(userProfiles).insertOnConflictUpdate(
-      UserProfilesCompanion(
-        id: const Value(_profileId),
-        proteinGPerDay: Value(plan.proteinGPerDay),
-        fatGPerDay: Value(plan.fatGPerDay),
-        mealsPerDay: Value(plan.mealsPerDay),
-        proteinPerMealMin: Value(plan.proteinPerMeal.min),
-        proteinPerMealMax: Value(plan.proteinPerMeal.max),
-      ),
-    );
-    for (final entry in plan.dayTypes.entries) {
-      final t = entry.value;
-      await into(dayTypeTargetRows).insertOnConflictUpdate(
-        DayTypeTargetRowsCompanion.insert(
-          dayType: entry.key,
-          kcalMin: t.kcal.min,
-          kcalMax: t.kcal.max,
-          carbsMin: t.carbs.min,
-          carbsMax: t.carbs.max,
-          fiberMin: t.fiber.min,
-          fiberMax: t.fiber.max,
-          waterMlMin: t.waterMl.min,
-          waterMlMax: t.waterMl.max,
-          fruitMin: t.fruitPortions.min,
-          fruitMax: t.fruitPortions.max,
-          vegMin: t.vegPortions.min,
-          vegMax: t.vegPortions.max,
+    final existingProfile = await _loadProfile();
+    if (existingProfile != null) {
+      await (update(
+        userProfiles,
+      )..where((p) => p.id.equals(existingProfile.id))).write(
+        UserProfilesCompanion(
+          proteinGPerDay: Value(plan.proteinGPerDay),
+          fatGPerDay: Value(plan.fatGPerDay),
+          mealsPerDay: Value(plan.mealsPerDay),
+          proteinPerMealMin: Value(plan.proteinPerMeal.min),
+          proteinPerMealMax: Value(plan.proteinPerMeal.max),
+        ),
+      );
+    } else {
+      await into(userProfiles).insert(
+        UserProfilesCompanion.insert(
+          id: Value(newUuid()),
+          proteinGPerDay: plan.proteinGPerDay,
+          fatGPerDay: plan.fatGPerDay,
+          mealsPerDay: plan.mealsPerDay,
+          proteinPerMealMin: plan.proteinPerMeal.min,
+          proteinPerMealMax: plan.proteinPerMeal.max,
         ),
       );
     }
+    for (final entry in plan.dayTypes.entries) {
+      final t = entry.value;
+      final existing = await (select(
+        dayTypeTargetRows,
+      )..where((r) => r.dayType.equalsValue(entry.key))).getSingleOrNull();
+      if (existing != null) {
+        await (update(
+          dayTypeTargetRows,
+        )..where((r) => r.id.equals(existing.id))).write(
+          DayTypeTargetRowsCompanion(
+            kcalMin: Value(t.kcal.min),
+            kcalMax: Value(t.kcal.max),
+            carbsMin: Value(t.carbs.min),
+            carbsMax: Value(t.carbs.max),
+            fiberMin: Value(t.fiber.min),
+            fiberMax: Value(t.fiber.max),
+            waterMlMin: Value(t.waterMl.min),
+            waterMlMax: Value(t.waterMl.max),
+            fruitMin: Value(t.fruitPortions.min),
+            fruitMax: Value(t.fruitPortions.max),
+            vegMin: Value(t.vegPortions.min),
+            vegMax: Value(t.vegPortions.max),
+          ),
+        );
+      } else {
+        await into(dayTypeTargetRows).insert(
+          DayTypeTargetRowsCompanion.insert(
+            id: Value(newUuid()),
+            dayType: entry.key,
+            kcalMin: t.kcal.min,
+            kcalMax: t.kcal.max,
+            carbsMin: t.carbs.min,
+            carbsMax: t.carbs.max,
+            fiberMin: t.fiber.min,
+            fiberMax: t.fiber.max,
+            waterMlMin: t.waterMl.min,
+            waterMlMax: t.waterMl.max,
+            fruitMin: t.fruitPortions.min,
+            fruitMax: t.fruitPortions.max,
+            vegMin: t.vegPortions.min,
+            vegMax: t.vegPortions.max,
+          ),
+        );
+      }
+    }
   });
 
-  Future<double?> loadBodyWeightKg() async => (await (select(
-    userProfiles,
-  )..where((p) => p.id.equals(_profileId))).getSingleOrNull())?.bodyWeightKg;
+  Future<double?> loadBodyWeightKg() async =>
+      (await _loadProfile())?.bodyWeightKg;
 
-  Future<void> saveBodyWeightKg(double? kg) =>
-      (update(userProfiles)..where((p) => p.id.equals(_profileId))).write(
-        UserProfilesCompanion(bodyWeightKg: Value(kg)),
-      );
+  Future<void> saveBodyWeightKg(double? kg) async {
+    final existing = await _loadProfile();
+    if (existing == null) return;
+    await (update(userProfiles)..where((p) => p.id.equals(existing.id))).write(
+      UserProfilesCompanion(bodyWeightKg: Value(kg)),
+    );
+  }
 
   Future<WeekSchedule?> loadSchedule() async =>
       _toSchedule(await select(weekScheduleEntries).get());
@@ -102,13 +144,24 @@ class TargetsDao extends DatabaseAccessor<AppDatabase> with _$TargetsDaoMixin {
       ? null
       : WeekSchedule({for (final r in rows) r.weekday: r.dayType});
 
-  Future<void> saveSchedule(WeekSchedule schedule) => batch((b) {
-    b.insertAllOnConflictUpdate(weekScheduleEntries, [
-      for (final e in schedule.days.entries)
-        WeekScheduleEntriesCompanion.insert(
-          weekday: Value(e.key),
-          dayType: e.value,
-        ),
-    ]);
+  Future<void> saveSchedule(WeekSchedule schedule) => transaction(() async {
+    for (final e in schedule.days.entries) {
+      final existing = await (select(
+        weekScheduleEntries,
+      )..where((w) => w.weekday.equals(e.key))).getSingleOrNull();
+      if (existing != null) {
+        await (update(weekScheduleEntries)
+              ..where((w) => w.id.equals(existing.id)))
+            .write(WeekScheduleEntriesCompanion(dayType: Value(e.value)));
+      } else {
+        await into(weekScheduleEntries).insert(
+          WeekScheduleEntriesCompanion.insert(
+            id: Value(newUuid()),
+            weekday: e.key,
+            dayType: e.value,
+          ),
+        );
+      }
+    }
   });
 }

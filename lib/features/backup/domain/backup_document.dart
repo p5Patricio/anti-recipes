@@ -31,7 +31,7 @@ class BackupDocument {
   static const formatName = 'anti-recipes-backup';
 
   /// Version of the envelope layout (not of the database schema).
-  static const formatVersion = 1;
+  static const formatVersion = 2;
 
   final int version;
 

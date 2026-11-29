@@ -44,7 +44,7 @@ class _StepState {
   final TextEditingController technique;
   final TextEditingController tempC;
   final TextEditingController minutes;
-  int? toolId;
+  String? toolId;
 
   List<TextEditingController> get controllers => [technique, tempC, minutes];
 }
@@ -68,7 +68,7 @@ class _RecipeEditorFormState extends ConsumerState<RecipeEditorForm> {
   RecipeKind _kind = RecipeKind.proteinBase;
   final _lines = <_LineState>[];
   final _steps = <_StepState>[];
-  final _toolIds = <int>{};
+  final _toolIds = <String>{};
   bool _linesError = false;
 
   /// Removed rows keep their controllers alive until the form is disposed,

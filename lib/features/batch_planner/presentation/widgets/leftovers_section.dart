@@ -15,8 +15,8 @@ class LeftoversSection extends StatelessWidget {
 
   /// Pantry items that still have stock.
   final List<StockItem> items;
-  final Set<int> selectedIds;
-  final void Function(int batchItemId, bool use) onToggle;
+  final Set<String> selectedIds;
+  final void Function(String batchItemId, bool use) onToggle;
 
   @override
   Widget build(BuildContext context) {

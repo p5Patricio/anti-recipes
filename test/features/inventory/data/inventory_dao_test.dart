@@ -82,7 +82,10 @@ void main() {
     });
 
     test('returns false for an unknown item', () async {
-      expect(await db.inventoryDao.deleteBatchItemIfUnused(999), isFalse);
+      expect(
+        await db.inventoryDao.deleteBatchItemIfUnused('missing-id'),
+        isFalse,
+      );
     });
   });
 

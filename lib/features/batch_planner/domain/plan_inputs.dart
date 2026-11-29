@@ -34,7 +34,7 @@ class PlanIngredientLine {
     this.servingG,
   });
 
-  final int ingredientId;
+  final String ingredientId;
   final String name;
   final String category;
 
@@ -60,7 +60,7 @@ class PlanRecipe {
     }
   }
 
-  final int id;
+  final String id;
   final String name;
   final double yieldFactor;
   final List<PlanIngredientLine> lines;
@@ -119,7 +119,7 @@ class FreshAddition {
     }
   }
 
-  final int ingredientId;
+  final String ingredientId;
   final String name;
   final String category;
   final Nutrients per100;
@@ -136,7 +136,7 @@ class PantryLeftover {
     required this.perCookedGram,
   });
 
-  final int batchItemId;
+  final String batchItemId;
   final String name;
   final double remainingG;
   final Nutrients perCookedGram;
