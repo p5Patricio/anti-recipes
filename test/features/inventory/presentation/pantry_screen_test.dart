@@ -20,7 +20,7 @@ void main() {
   /// Opens the log-batch screen and adds [recipeName] as the first item.
   Future<void> startBatchWith(
     WidgetTester tester,
-    int recipeId, {
+    String recipeId, {
     String cooked = '300',
   }) async {
     await tapKey(tester, 'log-batch');

@@ -10,7 +10,7 @@ import '../../recipes/domain/yield_calculator.dart';
 /// The recipe's ingredient lines are scaled so they add up to the batch item's
 /// `rawTotalG`; the cooked weight is the measured `cookedTotalG`. Items whose
 /// recipe has no ingredients map to [Nutrients.zero].
-Future<Map<int, Nutrients>> nutrientsPerCookedGramByBatchItem(
+Future<Map<String, Nutrients>> nutrientsPerCookedGramByBatchItem(
   AppDatabase db,
   Iterable<BatchItem> items,
 ) async {
@@ -24,7 +24,7 @@ Future<Map<int, Nutrients>> nutrientsPerCookedGramByBatchItem(
     ),
   ])..where(db.recipeIngredients.recipeId.isIn(recipeIds))).get();
 
-  final byRecipe = <int, List<({Nutrients per100, double rawG})>>{};
+  final byRecipe = <String, List<({Nutrients per100, double rawG})>>{};
   for (final l in lines) {
     byRecipe.putIfAbsent(l.read(db.recipeIngredients.recipeId)!, () => []).add((
       per100: l.readTable(db.ingredients).per100g,

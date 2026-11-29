@@ -82,7 +82,10 @@ void main() {
     });
 
     test('returns false for an unknown item', () async {
-      expect(await db.inventoryDao.deleteBatchItemIfUnused(999), isFalse);
+      expect(
+        await db.inventoryDao.deleteBatchItemIfUnused('missing-id'),
+        isFalse,
+      );
     });
   });
 
@@ -141,5 +144,59 @@ void main() {
       expect(stock.remainingFraction, 0);
       expect(stock.isEmpty, isTrue);
     });
+  });
+
+  group('stock ordering', () {
+    test(
+      'returns batch items by cookedOn desc, then reverse insertion order',
+      () async {
+        final zucchini = await seedRecipe(db, 'Zucchini roast');
+        final chicken = await seedRecipe(db, 'Chicken breast');
+        final oats = await seedRecipe(db, 'Oats bowl');
+        final beef = await seedRecipe(db, 'Beef stew');
+
+        // Older session.
+        await seedBatchItem(db, chicken, cookedOn: DateTime(2026, 10, 4));
+
+        // Same-day session with multiple items in non-alphabetical order.
+        await db.inventoryDao.createBatch(
+          cookedOn: monday,
+          coversFrom: monday,
+          coversTo: monday,
+          items: [
+            BatchItemDraft(
+              recipeId: zucchini,
+              rawTotalG: 300,
+              cookedTotalG: 250,
+            ),
+            BatchItemDraft(
+              recipeId: chicken,
+              rawTotalG: 400,
+              cookedTotalG: 300,
+            ),
+          ],
+        );
+
+        // Second session on the same day.
+        await db.inventoryDao.createBatch(
+          cookedOn: monday,
+          coversFrom: monday,
+          coversTo: monday,
+          items: [
+            BatchItemDraft(recipeId: oats, rawTotalG: 200, cookedTotalG: 500),
+            BatchItemDraft(recipeId: beef, rawTotalG: 500, cookedTotalG: 380),
+          ],
+        );
+
+        final stock = await db.inventoryDao.loadStock();
+        expect(stock.map((s) => s.recipeName).toList(), [
+          'Beef stew',
+          'Oats bowl',
+          'Chicken breast',
+          'Zucchini roast',
+          'Chicken breast',
+        ]);
+      },
+    );
   });
 }

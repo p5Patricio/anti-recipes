@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/ingredient_nutrients.dart';
 import '../../../core/database/tables.dart';
+import '../../../core/ids/uuid.dart';
 import '../../../core/nutrition/nutrients.dart';
 import '../domain/recipe_kind.dart';
 
@@ -10,7 +11,7 @@ part 'recipes_dao.g.dart';
 
 class RecipeIngredientDraft {
   const RecipeIngredientDraft({required this.ingredientId, required this.rawG});
-  final int ingredientId;
+  final String ingredientId;
   final double rawG;
 }
 
@@ -24,7 +25,7 @@ class RecipeStepDraft {
   final String technique;
   final int? tempC;
   final int? minutes;
-  final int? toolId;
+  final String? toolId;
 }
 
 /// Everything needed to create (id == null) or fully replace a recipe.
@@ -40,7 +41,7 @@ class RecipeDraft {
     this.toolIds = const [],
   });
 
-  final int? id;
+  final String? id;
   final String name;
   final RecipeKind kind;
   final double expectedYieldFactor;
@@ -49,7 +50,7 @@ class RecipeDraft {
 
   /// Persisted in list order as step positions 1..n.
   final List<RecipeStepDraft> steps;
-  final List<int> toolIds;
+  final List<String> toolIds;
 }
 
 /// One raw ingredient line with its ingredient's nutrients per 100 g.
@@ -63,12 +64,12 @@ class RecipeLine {
     required this.category,
     this.servingG,
   });
-  final int recipeId;
+  final String recipeId;
   final Nutrients per100;
   final double rawG;
 
   /// Identity of the ingredient, for aggregating shopping lists.
-  final int ingredientId;
+  final String ingredientId;
   final String ingredientName;
   final String category;
   final double? servingG;
@@ -106,16 +107,18 @@ class RecipesDao extends DatabaseAccessor<AppDatabase> with _$RecipesDaoMixin {
   Stream<List<Ingredient>> watchIngredients() =>
       (select(ingredients)..orderBy([(i) => OrderingTerm.asc(i.name)])).watch();
 
-  Future<int> saveIngredient(IngredientsCompanion ingredient) async {
+  Future<String> saveIngredient(IngredientsCompanion ingredient) async {
     if (ingredient.id.present) {
       await update(ingredients).replace(ingredient);
       return ingredient.id.value;
     }
-    return into(ingredients).insert(ingredient);
+    final id = newId();
+    await into(ingredients).insert(ingredient.copyWith(id: Value(id)));
+    return id;
   }
 
   /// Fails with a foreign key error while a recipe or meal still uses it.
-  Future<int> deleteIngredient(int id) =>
+  Future<int> deleteIngredient(String id) =>
       (delete(ingredients)..where((i) => i.id.equals(id))).go();
 
   // Tools
@@ -123,10 +126,13 @@ class RecipesDao extends DatabaseAccessor<AppDatabase> with _$RecipesDaoMixin {
   Stream<List<Tool>> watchTools() =>
       (select(tools)..orderBy([(t) => OrderingTerm.asc(t.name)])).watch();
 
-  Future<int> addTool(String name) =>
-      into(tools).insert(ToolsCompanion.insert(name: name));
+  Future<String> addTool(String name) async {
+    final id = newId();
+    await into(tools).insert(ToolsCompanion.insert(id: Value(id), name: name));
+    return id;
+  }
 
-  Future<int> deleteTool(int id) =>
+  Future<int> deleteTool(String id) =>
       (delete(tools)..where((t) => t.id.equals(id))).go();
 
   // Recipes
@@ -135,11 +141,13 @@ class RecipesDao extends DatabaseAccessor<AppDatabase> with _$RecipesDaoMixin {
       (select(recipes)..orderBy([(r) => OrderingTerm.asc(r.name)])).watch();
 
   /// Inserts or replaces the recipe and all of its children atomically.
-  Future<int> saveRecipe(RecipeDraft draft) => transaction(() async {
-    final int id;
+  Future<String> saveRecipe(RecipeDraft draft) => transaction(() async {
+    final String id;
     if (draft.id == null) {
-      id = await into(recipes).insert(
+      id = newId();
+      await into(recipes).insert(
         RecipesCompanion.insert(
+          id: Value(id),
           name: draft.name,
           kind: draft.kind,
           expectedYieldFactor: Value(draft.expectedYieldFactor),
@@ -166,6 +174,7 @@ class RecipesDao extends DatabaseAccessor<AppDatabase> with _$RecipesDaoMixin {
       b.insertAll(recipeIngredients, [
         for (final i in draft.ingredients)
           RecipeIngredientsCompanion.insert(
+            id: Value(newId()),
             recipeId: id,
             ingredientId: i.ingredientId,
             rawG: i.rawG,
@@ -174,6 +183,7 @@ class RecipesDao extends DatabaseAccessor<AppDatabase> with _$RecipesDaoMixin {
       b.insertAll(recipeSteps, [
         for (final (index, s) in draft.steps.indexed)
           RecipeStepsCompanion.insert(
+            id: Value(newId()),
             recipeId: id,
             position: index + 1,
             technique: s.technique,
@@ -184,24 +194,28 @@ class RecipesDao extends DatabaseAccessor<AppDatabase> with _$RecipesDaoMixin {
       ]);
       b.insertAll(recipeTools, [
         for (final toolId in draft.toolIds.toSet())
-          RecipeToolsCompanion.insert(recipeId: id, toolId: toolId),
+          RecipeToolsCompanion.insert(
+            id: Value(newId()),
+            recipeId: id,
+            toolId: toolId,
+          ),
       ]);
     });
     return id;
   });
 
   /// Updates only the expected cooked/raw ratio (e.g. after measuring a batch).
-  Future<int> updateExpectedYield(int recipeId, double factor) =>
+  Future<int> updateExpectedYield(String recipeId, double factor) =>
       (update(recipes)..where((r) => r.id.equals(recipeId))).write(
         RecipesCompanion(expectedYieldFactor: Value(factor)),
       );
 
   /// Fails with a foreign key error while a batch item still references it.
-  Future<int> deleteRecipe(int id) =>
+  Future<int> deleteRecipe(String id) =>
       (delete(recipes)..where((r) => r.id.equals(id))).go();
 
   /// Whether a batch item references the recipe (so it cannot be deleted).
-  Future<bool> isRecipeInUse(int id) async {
+  Future<bool> isRecipeInUse(String id) async {
     final db = attachedDatabase;
     final rows =
         await (db.select(db.batchItems)
@@ -212,7 +226,7 @@ class RecipesDao extends DatabaseAccessor<AppDatabase> with _$RecipesDaoMixin {
   }
 
   /// Whether a recipe line or a logged meal uses the ingredient.
-  Future<bool> isIngredientInUse(int id) async {
+  Future<bool> isIngredientInUse(String id) async {
     final db = attachedDatabase;
     final inRecipes =
         await (select(recipeIngredients)
@@ -252,7 +266,7 @@ class RecipesDao extends DatabaseAccessor<AppDatabase> with _$RecipesDaoMixin {
         ],
       );
 
-  Future<RecipeDetail?> getRecipeDetail(int id) async {
+  Future<RecipeDetail?> getRecipeDetail(String id) async {
     final recipe = await (select(
       recipes,
     )..where((r) => r.id.equals(id))).getSingleOrNull();
@@ -286,7 +300,7 @@ class RecipesDao extends DatabaseAccessor<AppDatabase> with _$RecipesDaoMixin {
   }
 
   /// Total nutrients of the recipe as written (raw weights).
-  Future<Nutrients> recipeNutrients(int recipeId) async {
+  Future<Nutrients> recipeNutrients(String recipeId) async {
     final lines = await (select(recipeIngredients).join([
       innerJoin(
         ingredients,

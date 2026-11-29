@@ -1,4 +1,5 @@
 import 'package:anti_recipes/core/database/app_database.dart';
+import 'package:anti_recipes/core/ids/uuid.dart';
 import 'package:anti_recipes/features/recipes/data/recipes_dao.dart';
 import 'package:anti_recipes/features/recipes/domain/recipe_kind.dart';
 import 'package:drift/drift.dart' show Value;
@@ -15,11 +16,11 @@ void main() {
   });
   tearDown(() => db.close());
 
-  Future<int> ingredientId(String name) async => (await (db.select(
+  Future<String> ingredientId(String name) async => (await (db.select(
     db.ingredients,
   )..where((i) => i.name.equals(name))).getSingle()).id;
 
-  Future<int> saveRecipe() async => dao.saveRecipe(
+  Future<String> saveRecipe() async => dao.saveRecipe(
     RecipeDraft(
       name: 'Plain chicken',
       kind: RecipeKind.proteinBase,
@@ -98,10 +99,12 @@ void main() {
     test('recipe referenced by a batch item is in use and protected', () async {
       final id = await saveRecipe();
       expect(await dao.isRecipeInUse(id), isFalse);
-      final session = await db
+      final session = newId();
+      await db
           .into(db.batchSessions)
           .insert(
             BatchSessionsCompanion.insert(
+              id: Value(session),
               cookedOn: DateTime(2026, 1, 1),
               coversFrom: DateTime(2026, 1, 1),
               coversTo: DateTime(2026, 1, 4),
@@ -134,7 +137,7 @@ void main() {
         expect(lines.single.ingredientName, 'Chicken breast');
         expect(lines.single.category, 'protein');
         expect(lines.single.servingG, isNull);
-        expect(lines.single.ingredientId, greaterThan(0));
+        expect(isValidUuidV7(lines.single.ingredientId), isTrue);
       },
     );
   });
@@ -142,7 +145,7 @@ void main() {
   group('tools', () {
     test('addTool appends and rejects duplicates', () async {
       final id = await dao.addTool('Blender');
-      expect(id, greaterThan(0));
+      expect(isValidUuidV7(id), isTrue);
       final names = (await dao.watchTools().first).map((t) => t.name);
       expect(names, contains('Blender'));
       await expectLater(dao.addTool('Blender'), throwsA(anything));

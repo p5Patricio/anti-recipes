@@ -15,7 +15,7 @@ void main() {
   final es = AppLocalizationsEs();
 
   FreshAddition banana(double gramsPerMeal) => FreshAddition(
-    ingredientId: 8,
+    ingredientId: 'ing-8',
     name: 'Banana',
     category: 'fruit',
     per100: bananaPer100,

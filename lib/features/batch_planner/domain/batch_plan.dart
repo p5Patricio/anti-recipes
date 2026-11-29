@@ -33,7 +33,7 @@ class PlannedLine {
     this.servingG,
   });
 
-  final int ingredientId;
+  final String ingredientId;
   final String name;
   final String category;
 

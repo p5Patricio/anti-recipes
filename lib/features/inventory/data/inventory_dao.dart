@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/date_utils.dart';
 import '../../../core/database/tables.dart';
+import '../../../core/ids/uuid.dart';
 import '../../../core/nutrition/nutrients.dart';
 import '../../recipes/domain/recipe_kind.dart';
 import 'batch_nutrition.dart';
@@ -15,7 +16,7 @@ class BatchItemDraft {
     required this.rawTotalG,
     required this.cookedTotalG,
   });
-  final int recipeId;
+  final String recipeId;
   final double rawTotalG;
   final double cookedTotalG;
 }
@@ -37,10 +38,10 @@ class StockItem {
     required this.nutrientsPerCookedGram,
   });
 
-  final int batchItemId;
-  final int batchSessionId;
+  final String batchItemId;
+  final String batchSessionId;
   final DateTime cookedOn;
-  final int recipeId;
+  final String recipeId;
   final String recipeName;
   final RecipeKind recipeKind;
   final double cookedTotalG;
@@ -66,7 +67,7 @@ class ConsumptionEntry {
     required this.slot,
     required this.grams,
   });
-  final int mealLogId;
+  final String mealLogId;
   final DateTime date;
   final int slot;
   final double grams;
@@ -86,14 +87,16 @@ class InventoryDao extends DatabaseAccessor<AppDatabase>
     with _$InventoryDaoMixin {
   InventoryDao(super.db);
 
-  Future<int> createBatch({
+  Future<String> createBatch({
     required DateTime cookedOn,
     required DateTime coversFrom,
     required DateTime coversTo,
     required List<BatchItemDraft> items,
   }) => transaction(() async {
-    final sessionId = await into(batchSessions).insert(
+    final sessionId = newId();
+    await into(batchSessions).insert(
       BatchSessionsCompanion.insert(
+        id: Value(sessionId),
         cookedOn: dateOnly(cookedOn),
         coversFrom: dateOnly(coversFrom),
         coversTo: dateOnly(coversTo),
@@ -103,6 +106,7 @@ class InventoryDao extends DatabaseAccessor<AppDatabase>
       b.insertAll(batchItems, [
         for (final i in items)
           BatchItemsCompanion.insert(
+            id: Value(newId()),
             batchSessionId: sessionId,
             recipeId: i.recipeId,
             rawTotalG: i.rawTotalG,
@@ -177,7 +181,7 @@ class InventoryDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// Meals that consumed the batch item, newest first.
-  Future<List<ConsumptionEntry>> loadConsumption(int batchItemId) async {
+  Future<List<ConsumptionEntry>> loadConsumption(String batchItemId) async {
     final db = attachedDatabase;
     final rows =
         await (db.select(db.mealComponents).join([
@@ -203,7 +207,7 @@ class InventoryDao extends DatabaseAccessor<AppDatabase>
     ];
   }
 
-  Future<bool> isBatchItemConsumed(int batchItemId) async {
+  Future<bool> isBatchItemConsumed(String batchItemId) async {
     final rows =
         await (select(mealComponents)
               ..where((c) => c.batchItemId.equals(batchItemId))
@@ -214,7 +218,7 @@ class InventoryDao extends DatabaseAccessor<AppDatabase>
 
   /// Deletes a batch item that was never consumed; returns false (and changes
   /// nothing) otherwise. A session left without items is removed with it.
-  Future<bool> deleteBatchItemIfUnused(int batchItemId) =>
+  Future<bool> deleteBatchItemIfUnused(String batchItemId) =>
       transaction(() async {
         if (await isBatchItemConsumed(batchItemId)) return false;
         final item = await (select(

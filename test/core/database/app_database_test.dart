@@ -1,6 +1,7 @@
 import 'package:anti_recipes/core/database/app_database.dart';
 import 'package:anti_recipes/core/database/date_utils.dart';
 import 'package:anti_recipes/core/database/ingredient_nutrients.dart';
+import 'package:anti_recipes/core/ids/uuid.dart';
 import 'package:anti_recipes/core/nutrition/nutrients.dart';
 import 'package:anti_recipes/features/inventory/data/inventory_dao.dart';
 import 'package:anti_recipes/features/meal_log/data/meal_log_dao.dart';
@@ -18,12 +19,12 @@ void main() {
   setUp(() => db = AppDatabase(NativeDatabase.memory()));
   tearDown(() => db.close());
 
-  Future<int> ingredientId(String name) async => (await (db.select(
+  Future<String> ingredientId(String name) async => (await (db.select(
     db.ingredients,
   )..where((i) => i.name.equals(name))).getSingle()).id;
 
   /// 300 g chicken + 100 g rice.
-  Future<int> saveChickenRice() async => db.recipesDao.saveRecipe(
+  Future<String> saveChickenRice() async => db.recipesDao.saveRecipe(
     RecipeDraft(
       name: 'Chicken and rice',
       kind: RecipeKind.complete,
@@ -94,9 +95,28 @@ void main() {
       expect(emitted.last!.proteinGPerDay, 170);
     });
 
-    test('starter tools and ingredients are seeded', () async {
-      expect(await db.select(db.tools).get(), hasLength(6));
-      expect(await db.select(db.ingredients).get(), hasLength(10));
+    test('starter tools and ingredients are seeded with UUID v7 ids', () async {
+      final tools = await db.select(db.tools).get();
+      final ingredients = await db.select(db.ingredients).get();
+      final profiles = await db.select(db.userProfiles).get();
+      final dayTargets = await db.select(db.dayTypeTargetRows).get();
+      final schedule = await db.select(db.weekScheduleEntries).get();
+
+      expect(tools, hasLength(6));
+      expect(ingredients, hasLength(10));
+      expect(profiles, hasLength(1));
+      expect(dayTargets, hasLength(2));
+      expect(schedule, hasLength(7));
+
+      for (final id in [
+        ...tools.map((t) => t.id),
+        ...ingredients.map((i) => i.id),
+        ...profiles.map((p) => p.id),
+        ...dayTargets.map((d) => d.id),
+        ...schedule.map((s) => s.id),
+      ]) {
+        expect(isValidUuidV7(id), isTrue, reason: 'Expected UUID v7: $id');
+      }
     });
   });
 
@@ -173,8 +193,8 @@ void main() {
   group('inventory and meals', () {
     final day = DateTime(2026, 10, 5);
 
-    Future<int> batchItemFor(int recipeId) async {
-      await db.inventoryDao.createBatch(
+    Future<String> batchItemFor(String recipeId) async {
+      final sessionId = await db.inventoryDao.createBatch(
         cookedOn: day,
         coversFrom: day,
         coversTo: day.add(const Duration(days: 3)),
@@ -183,7 +203,9 @@ void main() {
           BatchItemDraft(recipeId: recipeId, rawTotalG: 400, cookedTotalG: 300),
         ],
       );
-      return (await db.select(db.batchItems).getSingle()).id;
+      return (await (db.select(
+        db.batchItems,
+      )..where((i) => i.batchSessionId.equals(sessionId))).getSingle()).id;
     }
 
     test('remaining stock decreases after logging a batch component', () async {

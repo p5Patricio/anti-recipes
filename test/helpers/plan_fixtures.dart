@@ -42,7 +42,7 @@ const broccoliPer100 = Nutrients(
 );
 
 PlanIngredientLine line(
-  int id,
+  String id,
   String name,
   String category,
   Nutrients per100,
@@ -58,27 +58,29 @@ PlanIngredientLine line(
 );
 
 PlanIngredientLine chickenLine([double rawG = 400]) =>
-    line(1, 'Chicken breast', 'protein', chickenPer100, rawG);
+    line('ing-1', 'Chicken breast', 'protein', chickenPer100, rawG);
 PlanIngredientLine riceLine([double rawG = 200]) =>
-    line(2, 'White rice', 'carb', ricePer100, rawG);
+    line('ing-2', 'White rice', 'carb', ricePer100, rawG);
 PlanIngredientLine oilLine(double rawG) =>
-    line(3, 'Olive oil', 'fat', oilPer100, rawG);
+    line('ing-3', 'Olive oil', 'fat', oilPer100, rawG);
 
 /// 400 g raw chicken -> 300 g cooked: 0.3 g protein per cooked gram.
-PlanRecipe chickenRecipe({double yieldFactor = 0.75, int id = 1}) => PlanRecipe(
-  id: id,
-  name: 'Grilled chicken',
-  yieldFactor: yieldFactor,
-  lines: [chickenLine()],
-);
+PlanRecipe chickenRecipe({double yieldFactor = 0.75, String id = 'rec-1'}) =>
+    PlanRecipe(
+      id: id,
+      name: 'Grilled chicken',
+      yieldFactor: yieldFactor,
+      lines: [chickenLine()],
+    );
 
 /// 200 g raw rice -> 500 g cooked: 0.32 g carbs and 0.0284 g protein per gram.
-PlanRecipe riceRecipe({double yieldFactor = 2.5, int id = 2}) => PlanRecipe(
-  id: id,
-  name: 'Rice',
-  yieldFactor: yieldFactor,
-  lines: [riceLine()],
-);
+PlanRecipe riceRecipe({double yieldFactor = 2.5, String id = 'rec-2'}) =>
+    PlanRecipe(
+      id: id,
+      name: 'Rice',
+      yieldFactor: yieldFactor,
+      lines: [riceLine()],
+    );
 
 PlanComponent protein(PlanRecipe r) =>
     PlanComponent(role: PlanRole.proteinBase, recipe: r);

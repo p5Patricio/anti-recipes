@@ -3,9 +3,52 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/database/settings_id_remapper.dart';
+import '../../../core/ids/uuid.dart';
 import '../domain/backup_document.dart';
 import '../domain/backup_exception.dart';
 import 'backup_schema.dart';
+
+/// Tables that used integer primary keys in backup format v1 (schema v1..v3).
+const _v1IntPkTables = <String>{
+  'user_profiles',
+  'ingredients',
+  'tools',
+  'recipes',
+  'recipe_steps',
+  'batch_sessions',
+  'batch_items',
+  'meal_logs',
+  'meal_components',
+  'hydration_logs',
+};
+
+/// Foreign-key columns to remap from integer ids to UUIDs when importing a v1
+/// backup. Each entry is `(columnName, parentTableName, nullable)`.
+const _v1ForeignKeys =
+    <String, List<({String column, String parent, bool nullable})>>{
+      'recipe_ingredients': [
+        (column: 'recipe_id', parent: 'recipes', nullable: false),
+        (column: 'ingredient_id', parent: 'ingredients', nullable: false),
+      ],
+      'recipe_steps': [
+        (column: 'recipe_id', parent: 'recipes', nullable: false),
+        (column: 'tool_id', parent: 'tools', nullable: true),
+      ],
+      'recipe_tools': [
+        (column: 'recipe_id', parent: 'recipes', nullable: false),
+        (column: 'tool_id', parent: 'tools', nullable: false),
+      ],
+      'batch_items': [
+        (column: 'batch_session_id', parent: 'batch_sessions', nullable: false),
+        (column: 'recipe_id', parent: 'recipes', nullable: false),
+      ],
+      'meal_components': [
+        (column: 'meal_log_id', parent: 'meal_logs', nullable: false),
+        (column: 'batch_item_id', parent: 'batch_items', nullable: true),
+        (column: 'ingredient_id', parent: 'ingredients', nullable: true),
+      ],
+    };
 
 /// Turns the whole database into a [BackupDocument] and back.
 ///
@@ -54,7 +97,7 @@ class BackupCodec {
     for (final spec in specs) {
       final table = tableFor(spec);
       final rows = await _db
-          .customSelect('SELECT * FROM "${spec.name}" ORDER BY rowid')
+          .customSelect('SELECT * FROM "${spec.name}" ORDER BY ${spec.orderBy}')
           .get();
       tables[spec.name] = [
         for (final row in rows)
@@ -88,6 +131,9 @@ class BackupCodec {
 
   /// Parses and validates [json]. Throws [BackupException] with a message
   /// fit for the user; nothing is written to the database.
+  ///
+  /// Format v1 backups (integer ids) are transparently upgraded in memory to
+  /// fresh UUID strings across all tables and `app_settings` JSON values.
   BackupDocument decode(String json) {
     final Object? root;
     try {
@@ -146,12 +192,12 @@ class BackupCodec {
       }
     }
 
-    final tables = <String, List<Map<String, Object?>>>{};
+    final rawTables = <String, List<Map<String, Object?>>>{};
     for (final spec in specs) {
       final raw = data[spec.name];
       if (raw == null) {
         if (spec.since > schemaVersion) {
-          tables[spec.name] = const [];
+          rawTables[spec.name] = const [];
           continue;
         }
         throw BackupException(BackupFailure.missingTable, table: spec.name);
@@ -169,17 +215,246 @@ class BackupCodec {
             row: i + 1,
           );
         }
-        // Validate every cell now so a bad file is rejected before any write.
-        insertValues(spec, row, i);
         rows.add(Map<String, Object?>.of(row));
       }
-      tables[spec.name] = rows;
+      rawTables[spec.name] = rows;
     }
+
+    final tables = version == 1 ? _upgradeV1Tables(rawTables) : rawTables;
+
+    // Validate every cell now so a bad file is rejected before any write.
+    for (final spec in specs) {
+      final rows = tables[spec.name]!;
+      for (var i = 0; i < rows.length; i++) {
+        insertValues(spec, rows[i], i);
+      }
+    }
+
     return BackupDocument(
       version: version,
       schemaVersion: schemaVersion,
       exportedAt: exportedAt.toUtc(),
       tables: tables,
+    );
+  }
+
+  /// Converts a format v1 backup (integer / composite / natural keys) into
+  /// v2-compatible rows with fresh UUID primary keys, rewritten foreign keys,
+  /// and remapped `app_settings` values.
+  Map<String, List<Map<String, Object?>>> _upgradeV1Tables(
+    Map<String, List<Map<String, Object?>>> rawTables,
+  ) {
+    final idMaps = <String, Map<int, String>>{
+      for (final t in _v1IntPkTables) t: <int, String>{},
+    };
+
+    // Pass 1: assign monotonic UUIDv7s for every integer-PK table in ascending
+    // order of the old integer id so ORDER BY id reproduces the v1 order.
+    // Duplicate old ids deliberately reuse the same UUID so SQLite still
+    // rejects duplicates.
+    for (final table in _v1IntPkTables) {
+      final rows = rawTables[table] ?? const [];
+      final distinctOldIds = <int>{};
+      for (var i = 0; i < rows.length; i++) {
+        final oldId = _parseV1IntId(
+          rows[i]['id'],
+          table: table,
+          row: i + 1,
+          column: 'id',
+          nullable: false,
+        )!;
+        distinctOldIds.add(oldId);
+      }
+      final sortedOldIds = distinctOldIds.toList()..sort();
+      final map = idMaps[table]!;
+      for (final oldId in sortedOldIds) {
+        map[oldId] = newId();
+      }
+    }
+
+    // Track unmapped dangling FKs consistently so SQLite rejects them cleanly
+    // with a FOREIGN KEY violation during the atomic restore.
+    final danglingFks = <String, Map<int, String>>{};
+    String resolveFk(String parentTable, int oldId) {
+      final parentMap = idMaps[parentTable]!;
+      final existing = parentMap[oldId];
+      if (existing != null) return existing;
+      return danglingFks
+          .putIfAbsent(parentTable, () => <int, String>{})
+          .putIfAbsent(oldId, newId);
+    }
+
+    // Pass 2: rewrite rows with UUID primary keys, UUID FKs, and remapped settings.
+    final upgraded = <String, List<Map<String, Object?>>>{};
+    for (final spec in specs) {
+      final table = spec.name;
+      final rows = rawTables[table] ?? const [];
+      final fkSpecs = _v1ForeignKeys[table] ?? const [];
+      final outRows = <Map<String, Object?>>[];
+
+      // For natural/composite-key tables, assign surrogate UUIDv7s in
+      // deterministic ascending order of the old key.
+      Map<int, String>? surrogateIds;
+      if (!_v1IntPkTables.contains(table)) {
+        surrogateIds = <int, String>{};
+        for (final idx in _sortedIndicesForV1Key(table, rows)) {
+          if (!rows[idx].containsKey('id')) {
+            surrogateIds[idx] = newId();
+          }
+        }
+      }
+
+      for (var i = 0; i < rows.length; i++) {
+        final copy = Map<String, Object?>.of(rows[i]);
+
+        if (_v1IntPkTables.contains(table)) {
+          final oldId = _parseV1IntId(
+            copy['id'],
+            table: table,
+            row: i + 1,
+            column: 'id',
+            nullable: false,
+          )!;
+          copy['id'] = idMaps[table]![oldId]!;
+        } else if (surrogateIds!.containsKey(i)) {
+          copy['id'] = surrogateIds[i]!;
+        }
+
+        for (final fk in fkSpecs) {
+          final oldFk = _parseV1IntId(
+            copy[fk.column],
+            table: table,
+            row: i + 1,
+            column: fk.column,
+            nullable: fk.nullable,
+          );
+          if (oldFk != null) {
+            copy[fk.column] = resolveFk(fk.parent, oldFk);
+          }
+        }
+
+        if (table == 'app_settings') {
+          final key = copy['key'];
+          final value = copy['value'];
+          if (key is String && value is String) {
+            copy['value'] = remapAppSettingValue(
+              key: key,
+              value: value,
+              recipeIds: idMaps['recipes']!,
+              ingredientIds: idMaps['ingredients']!,
+              batchItemIds: idMaps['batch_items']!,
+            );
+          }
+        }
+
+        outRows.add(copy);
+      }
+
+      upgraded[table] = outRows;
+    }
+
+    return upgraded;
+  }
+
+  List<int> _sortedIndicesForV1Key(
+    String table,
+    List<Map<String, Object?>> rows,
+  ) {
+    final indices = List<int>.generate(rows.length, (i) => i);
+    indices.sort((a, b) {
+      final cmp = _compareV1NaturalKey(table, rows[a], rows[b]);
+      return cmp != 0 ? cmp : a.compareTo(b);
+    });
+    return indices;
+  }
+
+  int _compareV1NaturalKey(
+    String table,
+    Map<String, Object?> a,
+    Map<String, Object?> b,
+  ) {
+    switch (table) {
+      case 'day_type_target_rows':
+        return _compareStrings(a['day_type'], b['day_type']);
+      case 'week_schedule_entries':
+        return _compareInts(a['weekday'], b['weekday']);
+      case 'recipe_ingredients':
+        final byRecipe = _compareInts(a['recipe_id'], b['recipe_id']);
+        return byRecipe != 0
+            ? byRecipe
+            : _compareInts(a['ingredient_id'], b['ingredient_id']);
+      case 'recipe_tools':
+        final byRecipe = _compareInts(a['recipe_id'], b['recipe_id']);
+        return byRecipe != 0
+            ? byRecipe
+            : _compareInts(a['tool_id'], b['tool_id']);
+      case 'day_logs':
+        return _compareDates(a['date'], b['date']);
+      case 'app_settings':
+        return _compareStrings(a['key'], b['key']);
+      default:
+        return 0;
+    }
+  }
+
+  int _compareInts(Object? a, Object? b) {
+    int? asInt(Object? v) {
+      if (v is int) return v;
+      if (v is double && v == v.truncateToDouble()) return v.toInt();
+      return null;
+    }
+
+    final ia = asInt(a);
+    final ib = asInt(b);
+    if (ia != null && ib != null) return ia.compareTo(ib);
+    if (ia != null) return -1;
+    if (ib != null) return 1;
+    return 0;
+  }
+
+  int _compareStrings(Object? a, Object? b) {
+    final sa = a is String ? a : null;
+    final sb = b is String ? b : null;
+    if (sa != null && sb != null) return sa.compareTo(sb);
+    if (sa != null) return -1;
+    if (sb != null) return 1;
+    return 0;
+  }
+
+  int _compareDates(Object? a, Object? b) {
+    final da = a is String ? DateTime.tryParse(a)?.toUtc() : null;
+    final db = b is String ? DateTime.tryParse(b)?.toUtc() : null;
+    if (da != null && db != null) {
+      return da.microsecondsSinceEpoch.compareTo(db.microsecondsSinceEpoch);
+    }
+    if (da != null) return -1;
+    if (db != null) return 1;
+    return _compareStrings(a, b);
+  }
+
+  int? _parseV1IntId(
+    Object? raw, {
+    required String table,
+    required int row,
+    required String column,
+    required bool nullable,
+  }) {
+    if (raw == null) {
+      if (nullable) return null;
+      throw BackupException(
+        BackupFailure.missingColumn,
+        table: table,
+        row: row,
+        column: column,
+      );
+    }
+    if (raw is int) return raw;
+    if (raw is double && raw == raw.truncateToDouble()) return raw.toInt();
+    throw BackupException(
+      BackupFailure.mustBeWholeNumber,
+      table: table,
+      row: row,
+      column: column,
     );
   }
 
@@ -207,7 +482,7 @@ class BackupCodec {
       if (raw == null) {
         if (row.containsKey(c.$name) && c.$nullable) {
           values[c.$name] = const Constant<Object>(null);
-        } else if (c.requiredDuringInsert) {
+        } else if (c.requiredDuringInsert || table.$primaryKey.contains(c)) {
           throw BackupException(
             BackupFailure.missingColumn,
             table: spec.name,
@@ -215,7 +490,7 @@ class BackupCodec {
             column: c.$name,
           );
         }
-        // Otherwise the database default or autoincrement supplies it.
+        // Otherwise the database default supplies it.
         continue;
       }
       values[c.$name] = _decodeCell(c, raw, spec.name, index + 1);

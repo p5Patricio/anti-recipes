@@ -1,13 +1,14 @@
+import 'dart:convert';
+
 import 'package:anti_recipes/core/database/app_database.dart';
 import 'package:anti_recipes/core/database/database_provider.dart';
+import 'package:anti_recipes/core/ids/uuid.dart';
 import 'package:anti_recipes/features/backup/data/backup_service.dart';
 import 'package:anti_recipes/features/batch_planner/domain/plan_inputs.dart';
 import 'package:anti_recipes/features/batch_planner/presentation/plan_providers.dart';
 import 'package:anti_recipes/features/batch_planner/presentation/plan_screen.dart';
 import 'package:anti_recipes/features/batch_planner/presentation/shopping_list_screen.dart';
 import 'package:anti_recipes/features/meal_log/presentation/today_providers.dart';
-import 'package:anti_recipes/features/recipes/data/recipes_dao.dart';
-import 'package:anti_recipes/features/recipes/domain/recipe_kind.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -17,6 +18,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../../../helpers/db_seed.dart';
 import '../../../helpers/ui_helpers.dart';
+import '../../../helpers/v3_schema_fixture.dart';
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -60,10 +62,11 @@ void main() {
       // Partially corrupted recipeIds & sideGramsPerMeal
       final partialRecipes = PlanSelection.fromJson({
         'recipeIds': {
-          'proteinBase': 10,
-          'carbBase': 'invalid_string',
-          'nonExistentRole': 99,
+          'proteinBase': 'uuid-10',
+          'carbBase': 42, // wrong type (int instead of string)
+          'nonExistentRole': 'uuid-99',
           'vegetable': null,
+          'sauce': '', // empty string
         },
         'sideGramsPerMeal': {
           'vegetable': 200,
@@ -71,7 +74,7 @@ void main() {
           'unknownRole': 50,
         },
       });
-      expect(partialRecipes.recipeIds, {PlanRole.proteinBase: 10});
+      expect(partialRecipes.recipeIds, {PlanRole.proteinBase: 'uuid-10'});
       expect(partialRecipes.sideGramsPerMeal[PlanRole.vegetable], 200.0);
       // sauce falls back to defaultSideGramsPerMeal
       expect(partialRecipes.sideGramsPerMeal[PlanRole.sauce], 30.0);
@@ -79,26 +82,27 @@ void main() {
       // Corrupted fresh additions
       final corruptedFresh = PlanSelection.fromJson({
         'fresh': [
-          {'ingredientId': 1, 'gramsPerMeal': 50.0},
-          {'ingredientId': 'bad', 'gramsPerMeal': 50.0}, // caught & skipped
-          {'ingredientId': 2}, // caught & skipped
+          {'ingredientId': 'ing-1', 'gramsPerMeal': 50.0},
+          {'ingredientId': 123, 'gramsPerMeal': 50.0}, // caught & skipped
+          {'ingredientId': '', 'gramsPerMeal': 50.0}, // caught & skipped
+          {'ingredientId': 'ing-2'}, // caught & skipped
           'not a map',
           null,
           42,
-          {'ingredientId': 3, 'gramsPerMeal': 75},
+          {'ingredientId': 'ing-3', 'gramsPerMeal': 75},
         ],
       });
       expect(corruptedFresh.fresh.length, 2);
-      expect(corruptedFresh.fresh[0].ingredientId, 1);
+      expect(corruptedFresh.fresh[0].ingredientId, 'ing-1');
       expect(corruptedFresh.fresh[0].gramsPerMeal, 50.0);
-      expect(corruptedFresh.fresh[1].ingredientId, 3);
+      expect(corruptedFresh.fresh[1].ingredientId, 'ing-3');
       expect(corruptedFresh.fresh[1].gramsPerMeal, 75.0);
 
       // Corrupted leftoverIds
       final corruptedLeftovers = PlanSelection.fromJson({
-        'leftoverIds': [1, 'two', null, 3.0, 4, <String, dynamic>{}],
+        'leftoverIds': ['b-1', 2, null, '', 'b-3', 'b-4', <String, dynamic>{}],
       });
-      expect(corruptedLeftovers.leftoverIds, {1, 3, 4});
+      expect(corruptedLeftovers.leftoverIds, {'b-1', 'b-3', 'b-4'});
     });
 
     test('deserializeShoppingChecked handles corrupted payloads safely', () {
@@ -113,9 +117,9 @@ void main() {
 
       // Heterogeneous list
       final mixed = deserializeShoppingChecked(
-        '[1, 2, "three", null, 4.0, [5], {"a": 1}, 6]',
+        '["ing-1", "ing-2", 3, null, "", ["ing-5"], {"a": 1}, "ing-6"]',
       );
-      expect(mixed, {1, 2, 4, 6});
+      expect(mixed, {'ing-1', 'ing-2', 'ing-6'});
     });
 
     test('PlanSelectionNotifier recovers from malformed JSON in DB', () async {
@@ -186,10 +190,25 @@ void main() {
 
         final chicken = await seedRecipe(db, 'Grilled chicken');
 
-        // Preload plan_selection with phantom recipe 99999, phantom fresh 88888, phantom leftover 77777
+        // Preload plan_selection with phantom UUIDs
         await db.settingsDao.setSetting(
           PlanSelectionNotifier.settingKey,
-          '{"from":"2026-10-05T00:00:00.000","dayCount":3,"recipeIds":{"proteinBase":$chicken,"carbBase":99999},"sideGramsPerMeal":{"vegetable":150.0,"sauce":30.0},"fresh":[{"ingredientId":88888,"gramsPerMeal":100.0}],"leftoverIds":[77777]}',
+          jsonEncode({
+            'from': '2026-10-05T00:00:00.000',
+            'dayCount': 3,
+            'recipeIds': {
+              'proteinBase': chicken,
+              'carbBase': '00000000-0000-4000-8000-000000099999',
+            },
+            'sideGramsPerMeal': {'vegetable': 150.0, 'sauce': 30.0},
+            'fresh': [
+              {
+                'ingredientId': '00000000-0000-4000-8000-000000088888',
+                'gramsPerMeal': 100.0,
+              },
+            ],
+            'leftoverIds': ['00000000-0000-4000-8000-000000077777'],
+          }),
         );
 
         // Mount PlanScreen
@@ -245,7 +264,7 @@ void main() {
     );
   });
 
-  group('Drift schema v3 migration and SettingsDao stress testing', () {
+  group('Drift schema v4 migration and SettingsDao stress testing', () {
     test(
       'SettingsDao distinct watch triggers do not freeze or collide',
       () async {
@@ -290,25 +309,17 @@ void main() {
     );
 
     test(
-      'v1 -> v3 migration retains complex user data and creates app_settings',
+      'v1 -> v4 migration retains complex user data and creates app_settings',
       () async {
         final raw = sqlite3.openInMemory();
         addTearDown(raw.close);
-        AppDatabase open() => AppDatabase(
-          NativeDatabase.opened(raw, closeUnderlyingOnClose: false),
-        );
+        createLegacySchema(raw, version: 1);
 
-        final initDb = open();
-        // Insert a custom recipe
-        final rId = await initDb.recipesDao.saveRecipe(
-          const RecipeDraft(name: 'Legacy Chili', kind: RecipeKind.complete),
-        );
-        await initDb.close();
-
-        // Drop day_logs and app_settings, set user_version to 1
-        raw.execute('DROP TABLE day_logs');
-        raw.execute('DROP TABLE app_settings');
-        raw.execute('PRAGMA user_version = 1');
+        raw.execute('INSERT INTO recipes VALUES (1, ?, ?, 1.0, NULL, ?)', [
+          'Legacy Chili',
+          'complete',
+          driftEpochSeconds(monday),
+        ]);
 
         // Verify v1 state
         final tablesV1 = raw
@@ -318,14 +329,16 @@ void main() {
         expect(tablesV1, isNot(contains('day_logs')));
         expect(tablesV1, isNot(contains('app_settings')));
 
-        // Migrate to v3
-        final upgradedDb = open();
+        // Migrate to v4
+        final upgradedDb = AppDatabase(
+          NativeDatabase.opened(raw, closeUnderlyingOnClose: false),
+        );
         addTearDown(upgradedDb.close);
 
-        // Verify legacy recipe exists
+        // Verify legacy recipe exists with a valid UUID
         final recipes = await upgradedDb.select(upgradedDb.recipes).get();
         expect(
-          recipes.any((r) => r.id == rId && r.name == 'Legacy Chili'),
+          recipes.any((r) => isValidUuidV7(r.id) && r.name == 'Legacy Chili'),
           isTrue,
         );
 
@@ -334,8 +347,9 @@ void main() {
         expect(await upgradedDb.settingsDao.getSetting('migrated'), 'yes');
         expect(await upgradedDb.settingsDao.loadAll(), {'migrated': 'yes'});
 
-        // Verify user_version is 3
-        expect(raw.select('PRAGMA user_version').single.values.single, 3);
+        // Verify user_version is 4 and foreign keys check out
+        expect(raw.select('PRAGMA user_version').single.values.single, 4);
+        expect(raw.select('PRAGMA foreign_key_check'), isEmpty);
       },
     );
 
@@ -353,7 +367,7 @@ void main() {
         );
         await source.settingsDao.setSetting(
           'shopping_checked_ids',
-          '[1, 2, 3]',
+          '["00000000-0000-4000-8000-000000000001","00000000-0000-4000-8000-000000000002"]',
         );
 
         final serviceSource = BackupService(source);
@@ -369,7 +383,7 @@ void main() {
         );
         expect(
           await target.settingsDao.getSetting('shopping_checked_ids'),
-          '[1, 2, 3]',
+          '["00000000-0000-4000-8000-000000000001","00000000-0000-4000-8000-000000000002"]',
         );
       },
     );

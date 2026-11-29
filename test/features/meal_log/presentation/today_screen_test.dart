@@ -11,7 +11,7 @@ import '../../../helpers/ui_helpers.dart';
 
 void main() {
   late AppDatabase db;
-  late int chickenItem;
+  late String chickenItem;
 
   /// One big chicken batch: 0.3 g protein and 1.6 kcal per cooked gram.
   setUp(() async {

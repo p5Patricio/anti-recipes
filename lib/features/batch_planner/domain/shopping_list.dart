@@ -10,7 +10,7 @@ class ShoppingItem {
     this.servingG,
   });
 
-  final int ingredientId;
+  final String ingredientId;
   final String name;
   final String category;
   final double totalG;
@@ -35,9 +35,9 @@ class ShoppingList {
 
   /// Aggregates the scaled recipe lines and fresh additions of [plan].
   factory ShoppingList.fromPlan(BatchPlan plan) {
-    final totals = <int, ShoppingItem>{};
+    final totals = <String, ShoppingItem>{};
     void add(
-      int id,
+      String id,
       String name,
       String category,
       double grams,

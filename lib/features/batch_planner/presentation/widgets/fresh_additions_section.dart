@@ -11,7 +11,7 @@ class FreshRowData {
     required this.gramsPerMeal,
   });
 
-  final int ingredientId;
+  final String ingredientId;
   final String name;
   final double gramsPerMeal;
 }
@@ -29,8 +29,8 @@ class FreshAdditionsSection extends StatelessWidget {
 
   final List<FreshRowData> rows;
   final VoidCallback onAdd;
-  final void Function(int ingredientId, double gramsPerMeal) onGrams;
-  final ValueChanged<int> onRemove;
+  final void Function(String ingredientId, double gramsPerMeal) onGrams;
+  final ValueChanged<String> onRemove;
 
   @override
   Widget build(BuildContext context) {

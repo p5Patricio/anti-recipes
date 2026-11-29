@@ -10,31 +10,31 @@ import '../../../core/l10n/l10n.dart';
 import '../domain/shopping_list.dart';
 import 'shopping_list_text.dart';
 
-Set<int> deserializeShoppingChecked(String? raw) {
+Set<String> deserializeShoppingChecked(String? raw) {
   if (raw == null || raw.isEmpty) return {};
   try {
     final decoded = jsonDecode(raw);
     if (decoded is List) {
       return {
         for (final item in decoded)
-          if (item is num) item.toInt(),
+          if (item is String && item.isNotEmpty) item,
       };
     }
   } catch (_) {}
   return {};
 }
 
-String serializeShoppingChecked(Set<int> checked) {
+String serializeShoppingChecked(Set<String> checked) {
   final list = checked.toList()..sort();
   return jsonEncode(list);
 }
 
 /// Ingredient ids ticked off while shopping. Persisted in AppSettings.
-class ShoppingCheckedNotifier extends Notifier<Set<int>> {
+class ShoppingCheckedNotifier extends Notifier<Set<String>> {
   static const settingKey = 'shopping_checked_ids';
 
   @override
-  Set<int> build() {
+  Set<String> build() {
     _loadPersisted();
     return {};
   }
@@ -57,7 +57,7 @@ class ShoppingCheckedNotifier extends Notifier<Set<int>> {
     } catch (_) {}
   }
 
-  void setChecked(int ingredientId, {required bool checked}) {
+  void setChecked(String ingredientId, {required bool checked}) {
     final next = {...state};
     if (checked) {
       next.add(ingredientId);
@@ -75,7 +75,7 @@ class ShoppingCheckedNotifier extends Notifier<Set<int>> {
 }
 
 final shoppingCheckedProvider =
-    NotifierProvider<ShoppingCheckedNotifier, Set<int>>(
+    NotifierProvider<ShoppingCheckedNotifier, Set<String>>(
       ShoppingCheckedNotifier.new,
     );
 
