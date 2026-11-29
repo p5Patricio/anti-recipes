@@ -338,7 +338,7 @@ void main() {
         // Verify legacy recipe exists with a valid UUID
         final recipes = await upgradedDb.select(upgradedDb.recipes).get();
         expect(
-          recipes.any((r) => isValidUuidV4(r.id) && r.name == 'Legacy Chili'),
+          recipes.any((r) => isValidUuidV7(r.id) && r.name == 'Legacy Chili'),
           isTrue,
         );
 

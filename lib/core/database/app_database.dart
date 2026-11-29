@@ -84,7 +84,7 @@ class AppDatabase extends _$AppDatabase {
     await batch((b) {
       b.insertAll(tools, [
         for (final name in _starterTools)
-          ToolsCompanion.insert(id: Value(newUuid()), name: name),
+          ToolsCompanion.insert(id: Value(newId()), name: name),
       ]);
       b.insertAll(ingredients, _starterIngredients());
     });
@@ -112,7 +112,7 @@ IngredientsCompanion _food(
   bool vegetable = false,
   double? servingG,
 }) => IngredientsCompanion.insert(
-  id: Value(newUuid()),
+  id: Value(newId()),
   name: name,
   category: category,
   isFruit: Value(fruit),

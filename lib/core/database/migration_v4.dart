@@ -24,9 +24,31 @@ const _dependencyOrder = <String>[
   'app_settings',
 ];
 
+/// Deterministic SQL `ORDER BY` clauses for reading v3 rows so that new
+/// monotonic UUIDv7 ids preserve the original ascending integer `id` order
+/// (and a deterministic order of the old natural/composite keys).
+const _v3OrderBy = <String, String>{
+  'user_profiles': 'id ASC',
+  'day_type_target_rows': 'day_type ASC',
+  'week_schedule_entries': 'weekday ASC',
+  'ingredients': 'id ASC',
+  'tools': 'id ASC',
+  'recipes': 'id ASC',
+  'recipe_ingredients': 'recipe_id ASC, ingredient_id ASC',
+  'recipe_steps': 'id ASC',
+  'recipe_tools': 'recipe_id ASC, tool_id ASC',
+  'batch_sessions': 'id ASC',
+  'batch_items': 'id ASC',
+  'meal_logs': 'id ASC',
+  'meal_components': 'id ASC',
+  'hydration_logs': 'id ASC',
+  'day_logs': 'date ASC',
+  'app_settings': '"key" ASC',
+};
+
 /// Upgrades a schema v3 database (integer and natural/composite primary keys)
-/// to schema v4 (UUID v4 text primary keys on all 16 tables plus nullable
-/// `image_path` columns on `recipes` and `tools`).
+/// to schema v4 (time-ordered UUID v7 text primary keys on all 16 tables plus
+/// nullable `image_path` columns on `recipes` and `tools`).
 ///
 /// Runs inside a single transaction and validates referential integrity with
 /// `PRAGMA foreign_key_check` before committing and again after the transaction.
@@ -41,18 +63,23 @@ Future<void> migrateV3ToV4(AppDatabase db, Migrator m) async {
 
   try {
     await db.transaction(() async {
-      // 1. Snapshot every existing v3 table before rebuilding the schema.
+      // 1. Snapshot every existing v3 table in deterministic key order before
+      //    rebuilding the schema.
       final snapshot = <String, List<Map<String, Object?>>>{};
       for (final table in _dependencyOrder) {
-        final rows = await db.customSelect('SELECT * FROM "$table"').get();
+        final orderBy = _v3OrderBy[table]!;
+        final rows = await db
+            .customSelect('SELECT * FROM "$table" ORDER BY $orderBy')
+            .get();
         snapshot[table] = [
           for (final r in rows) Map<String, Object?>.of(r.data),
         ];
       }
 
-      // 2. Assign a fresh UUID to every row that had an integer primary key.
+      // 2. Assign a fresh monotonic UUIDv7 to every row that had an integer
+      //    primary key, in ascending old-id order so ORDER BY id is preserved.
       Map<int, String> mapIntIds(String table) => {
-        for (final row in snapshot[table]!) (row['id']! as int): newUuid(),
+        for (final row in snapshot[table]!) (row['id']! as int): newId(),
       };
 
       final userProfileIds = mapIntIds('user_profiles');
@@ -152,7 +179,7 @@ Future<void> migrateV3ToV4(AppDatabase db, Migrator m) async {
             'veg_max',
           ],
           [
-            newUuid(),
+            newId(),
             r['day_type'],
             r['kcal_min'],
             r['kcal_max'],
@@ -174,7 +201,7 @@ Future<void> migrateV3ToV4(AppDatabase db, Migrator m) async {
         await insert(
           'week_schedule_entries',
           const ['id', 'weekday', 'day_type'],
-          [newUuid(), r['weekday'], r['day_type']],
+          [newId(), r['weekday'], r['day_type']],
         );
       }
 
@@ -247,7 +274,7 @@ Future<void> migrateV3ToV4(AppDatabase db, Migrator m) async {
           'recipe_ingredients',
           const ['id', 'recipe_id', 'ingredient_id', 'raw_g'],
           [
-            newUuid(),
+            newId(),
             requireMapped(
               recipeIds,
               r['recipe_id'],
@@ -299,7 +326,7 @@ Future<void> migrateV3ToV4(AppDatabase db, Migrator m) async {
           'recipe_tools',
           const ['id', 'recipe_id', 'tool_id'],
           [
-            newUuid(),
+            newId(),
             requireMapped(
               recipeIds,
               r['recipe_id'],
@@ -414,7 +441,7 @@ Future<void> migrateV3ToV4(AppDatabase db, Migrator m) async {
         await insert(
           'day_logs',
           const ['id', 'date', 'fruit_portions', 'veg_portions'],
-          [newUuid(), r['date'], r['fruit_portions'], r['veg_portions']],
+          [newId(), r['date'], r['fruit_portions'], r['veg_portions']],
         );
       }
 
@@ -431,7 +458,7 @@ Future<void> migrateV3ToV4(AppDatabase db, Migrator m) async {
         await insert(
           'app_settings',
           const ['id', 'key', 'value'],
-          [newUuid(), key, remappedValue],
+          [newId(), key, remappedValue],
         );
       }
 

@@ -125,11 +125,20 @@ void main() {
       null,
       driftEpochSeconds(createdAt),
     ]);
+    raw.execute('INSERT INTO recipes VALUES (?, ?, ?, ?, ?, ?)', [
+      30,
+      'Apple glaze',
+      'sauce',
+      1.0,
+      null,
+      driftEpochSeconds(createdAt),
+    ]);
 
     // Recipe ingredients (composite PK in v3)
     raw.execute('INSERT INTO recipe_ingredients VALUES (10, 1, 400.0)');
     raw.execute('INSERT INTO recipe_ingredients VALUES (10, 3, 10.0)');
     raw.execute('INSERT INTO recipe_ingredients VALUES (20, 2, 200.0)');
+    raw.execute('INSERT INTO recipe_ingredients VALUES (30, 3, 50.0)');
 
     // Recipe steps
     raw.execute(
@@ -146,7 +155,7 @@ void main() {
     raw.execute('INSERT INTO recipe_tools VALUES (10, 1)');
     raw.execute('INSERT INTO recipe_tools VALUES (20, 2)');
 
-    // Batch session & items
+    // Batch session & items (deliberately non-alphabetical order across ids)
     raw.execute('INSERT INTO batch_sessions VALUES (5, ?, ?, ?)', [
       driftEpochSeconds(cookedOn),
       driftEpochSeconds(cookedOn),
@@ -154,8 +163,10 @@ void main() {
     ]);
     raw.execute('INSERT INTO batch_items VALUES (50, 5, 10, 820.0, 600.0)');
     raw.execute('INSERT INTO batch_items VALUES (51, 5, 20, 400.0, 1000.0)');
+    raw.execute('INSERT INTO batch_items VALUES (52, 5, 30, 100.0, 100.0)');
 
-    // Meal logs & components (both batch item and fresh ingredient refs)
+    // Meal logs & components (both batch item and fresh ingredient refs,
+    // deliberately non-alphabetical order in meal 1)
     raw.execute('INSERT INTO meal_logs VALUES (70, ?, 1, ?)', [
       driftEpochSeconds(monday),
       'training',
@@ -164,9 +175,10 @@ void main() {
       driftEpochSeconds(monday),
       'training',
     ]);
-    raw.execute('INSERT INTO meal_components VALUES (80, 70, 50, NULL, 180.0)');
-    raw.execute('INSERT INTO meal_components VALUES (81, 70, 51, NULL, 250.0)');
-    raw.execute('INSERT INTO meal_components VALUES (82, 71, NULL, 4, 120.0)');
+    raw.execute('INSERT INTO meal_components VALUES (80, 70, 51, NULL, 250.0)');
+    raw.execute('INSERT INTO meal_components VALUES (81, 70, NULL, 4, 60.0)');
+    raw.execute('INSERT INTO meal_components VALUES (82, 70, 50, NULL, 180.0)');
+    raw.execute('INSERT INTO meal_components VALUES (83, 71, NULL, 4, 120.0)');
 
     // Hydration logs
     raw.execute('INSERT INTO hydration_logs VALUES (90, ?, 500, ?)', [
@@ -218,6 +230,32 @@ void main() {
       expect(beforeCounts[table], greaterThan(0), reason: 'seed $table');
     }
 
+    // Record exact pre-migration ordering for stock and meal components.
+    final stockOrderBefore = raw
+        .select(
+          'SELECT r.name FROM batch_items bi '
+          'JOIN batch_sessions bs ON bs.id = bi.batch_session_id '
+          'JOIN recipes r ON r.id = bi.recipe_id '
+          'ORDER BY bs.cooked_on DESC, bi.id DESC',
+        )
+        .map((r) => r['name'] as String)
+        .toList();
+    List<(String, double)> componentsBefore(int mealId) => raw
+        .select(
+          'SELECT COALESCE(r.name, i.name) AS label, mc.grams '
+          'FROM meal_components mc '
+          'LEFT JOIN batch_items bi ON bi.id = mc.batch_item_id '
+          'LEFT JOIN recipes r ON r.id = bi.recipe_id '
+          'LEFT JOIN ingredients i ON i.id = mc.ingredient_id '
+          'WHERE mc.meal_log_id = ? '
+          'ORDER BY mc.id ASC',
+          [mealId],
+        )
+        .map((r) => (r['label'] as String, (r['grams'] as num).toDouble()))
+        .toList();
+    final meal1ComponentsBefore = componentsBefore(70);
+    final meal2ComponentsBefore = componentsBefore(71);
+
     // Compute expected derived values BEFORE migration from the v3 data:
     // 1) Roast chicken per-100 g cooked nutrition (400 g chicken + 10 g oil, yield 0.75)
     final expectedChickenPer100 = RecipeNutrition([
@@ -236,17 +274,18 @@ void main() {
         400,
       ),
     ], 1000).nutrientsPerCookedGram;
-    final meal1Before = chickenBatchPerG.scale(180) + riceBatchPerG.scale(250);
-    final meal2Before = Nutrients.fromPer100g(
-      const Nutrients(
-        kcal: 89,
-        proteinG: 1.1,
-        fatG: 0.3,
-        carbsG: 22.8,
-        fiberG: 2.6,
-      ),
-      120,
+    const bananaPer100 = Nutrients(
+      kcal: 89,
+      proteinG: 1.1,
+      fatG: 0.3,
+      carbsG: 22.8,
+      fiberG: 2.6,
     );
+    final meal1Before =
+        riceBatchPerG.scale(250) +
+        Nutrients.fromPer100g(bananaPer100, 60) +
+        chickenBatchPerG.scale(180);
+    final meal2Before = Nutrients.fromPer100g(bananaPer100, 120);
     final engineBefore = NutritionEngine(
       NutritionPlan.exampleDefaults(),
       WeekSchedule.exampleDefaults(),
@@ -277,7 +316,7 @@ void main() {
     // PRAGMA foreign_key_check must return no rows.
     expect(raw.select('PRAGMA foreign_key_check'), isEmpty);
 
-    // Same row counts across all 16 tables, and every row has a valid v4 UUID id.
+    // Same row counts across all 16 tables, and every row has a valid v7 UUID id.
     for (final table in all16Tables) {
       final rows = raw.select('SELECT id FROM "$table"');
       expect(rows.length, beforeCounts[table], reason: 'row count of $table');
@@ -285,9 +324,9 @@ void main() {
         final id = row['id'];
         expect(id, isA<String>(), reason: '$table.id must be TEXT');
         expect(
-          isValidUuidV4(id as String),
+          isValidUuidV7(id as String),
           isTrue,
-          reason: '$table.id=$id must be valid UUID v4',
+          reason: '$table.id=$id must be valid UUID v7',
         );
       }
     }
@@ -345,8 +384,9 @@ void main() {
       closeTo(expectedChickenPer100.carbsG, 1e-9),
     );
 
-    // Verify stock and meals + derived day summary equality.
+    // Verify stock and meals (including exact pre-migration ordering) + derived day summary equality.
     final stock = await db.inventoryDao.loadStock();
+    expect(stock.map((s) => s.recipeName).toList(), stockOrderBefore);
     final chickenStock = stock.singleWhere(
       (s) => s.recipeName == 'Roast chicken',
     );
@@ -356,13 +396,14 @@ void main() {
 
     final mealsAfter = await db.mealLogDao.loadDay(monday);
     expect(mealsAfter, hasLength(2));
-    expect(mealsAfter[0].components.map((c) => (c.label, c.grams)).toSet(), {
-      ('Roast chicken', 180.0),
-      ('Steamed rice', 250.0),
-    });
-    expect(mealsAfter[1].components.map((c) => (c.label, c.grams)).toList(), [
-      ('Banana', 120.0),
-    ]);
+    expect(
+      mealsAfter[0].components.map((c) => (c.label, c.grams)).toList(),
+      meal1ComponentsBefore,
+    );
+    expect(
+      mealsAfter[1].components.map((c) => (c.label, c.grams)).toList(),
+      meal2ComponentsBefore,
+    );
 
     final scheduleAfter = (await db.targetsDao.loadSchedule())!;
     final engineAfter = NutritionEngine(plan!, scheduleAfter);
@@ -432,6 +473,10 @@ void main() {
 
     final checkedRaw = await db.settingsDao.getSetting('shopping_checked_ids');
     expect(deserializeShoppingChecked(checkedRaw), {chickenIng, riceIng});
+
+    // Hydration undo preserves pre-migration insertion order (id 91 before 90).
+    expect(await db.mealLogDao.undoLastHydration(monday), 750);
+    expect(await db.mealLogDao.undoLastHydration(monday), 500);
   });
 
   test('upgrading a v2 database creates app_settings, migrates to UUIDs, and keeps its data', () async {
@@ -513,7 +558,7 @@ void main() {
       expect(await upgraded.targetsDao.loadPlan(), isNotNull);
       final recipe = (await upgraded.select(upgraded.recipes).get()).single;
       expect(recipe.name, 'V1 Chicken');
-      expect(isValidUuidV4(recipe.id), isTrue);
+      expect(isValidUuidV7(recipe.id), isTrue);
       final detail = (await upgraded.recipesDao.getRecipeDetail(recipe.id))!;
       expect(detail.ingredients.single.ingredient.name, 'Chicken breast');
       expect(detail.ingredients.single.rawG, 500.0);

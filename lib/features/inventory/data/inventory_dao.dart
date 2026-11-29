@@ -93,7 +93,7 @@ class InventoryDao extends DatabaseAccessor<AppDatabase>
     required DateTime coversTo,
     required List<BatchItemDraft> items,
   }) => transaction(() async {
-    final sessionId = newUuid();
+    final sessionId = newId();
     await into(batchSessions).insert(
       BatchSessionsCompanion.insert(
         id: Value(sessionId),
@@ -106,7 +106,7 @@ class InventoryDao extends DatabaseAccessor<AppDatabase>
       b.insertAll(batchItems, [
         for (final i in items)
           BatchItemsCompanion.insert(
-            id: Value(newUuid()),
+            id: Value(newId()),
             batchSessionId: sessionId,
             recipeId: i.recipeId,
             rawTotalG: i.rawTotalG,

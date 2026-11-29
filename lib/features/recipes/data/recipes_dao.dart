@@ -112,7 +112,7 @@ class RecipesDao extends DatabaseAccessor<AppDatabase> with _$RecipesDaoMixin {
       await update(ingredients).replace(ingredient);
       return ingredient.id.value;
     }
-    final id = newUuid();
+    final id = newId();
     await into(ingredients).insert(ingredient.copyWith(id: Value(id)));
     return id;
   }
@@ -127,7 +127,7 @@ class RecipesDao extends DatabaseAccessor<AppDatabase> with _$RecipesDaoMixin {
       (select(tools)..orderBy([(t) => OrderingTerm.asc(t.name)])).watch();
 
   Future<String> addTool(String name) async {
-    final id = newUuid();
+    final id = newId();
     await into(tools).insert(ToolsCompanion.insert(id: Value(id), name: name));
     return id;
   }
@@ -144,7 +144,7 @@ class RecipesDao extends DatabaseAccessor<AppDatabase> with _$RecipesDaoMixin {
   Future<String> saveRecipe(RecipeDraft draft) => transaction(() async {
     final String id;
     if (draft.id == null) {
-      id = newUuid();
+      id = newId();
       await into(recipes).insert(
         RecipesCompanion.insert(
           id: Value(id),
@@ -174,7 +174,7 @@ class RecipesDao extends DatabaseAccessor<AppDatabase> with _$RecipesDaoMixin {
       b.insertAll(recipeIngredients, [
         for (final i in draft.ingredients)
           RecipeIngredientsCompanion.insert(
-            id: Value(newUuid()),
+            id: Value(newId()),
             recipeId: id,
             ingredientId: i.ingredientId,
             rawG: i.rawG,
@@ -183,7 +183,7 @@ class RecipesDao extends DatabaseAccessor<AppDatabase> with _$RecipesDaoMixin {
       b.insertAll(recipeSteps, [
         for (final (index, s) in draft.steps.indexed)
           RecipeStepsCompanion.insert(
-            id: Value(newUuid()),
+            id: Value(newId()),
             recipeId: id,
             position: index + 1,
             technique: s.technique,
@@ -195,7 +195,7 @@ class RecipesDao extends DatabaseAccessor<AppDatabase> with _$RecipesDaoMixin {
       b.insertAll(recipeTools, [
         for (final toolId in draft.toolIds.toSet())
           RecipeToolsCompanion.insert(
-            id: Value(newUuid()),
+            id: Value(newId()),
             recipeId: id,
             toolId: toolId,
           ),

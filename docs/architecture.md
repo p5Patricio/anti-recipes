@@ -35,7 +35,7 @@ lib/
   main.dart, app.dart, app_shell.dart      # entry, MaterialApp, 5-tab shell
   core/
     database/       # drift tables, AppDatabase, migrations, providers, date helpers
-    ids/            # RFC 4122 v4 UUID generator (pure Dart, Random.secure)
+    ids/            # Time-ordered RFC 9562 v7 UUID generator (pure Dart, Random.secure)
     nutrition/      # Nutrients, Range (shared value objects, pure Dart)
     formatting/     # date and gram formatting
     theme/          # AppColors, AppTheme.light()
@@ -61,7 +61,7 @@ odd/tasks/               # task logbook used during the build
 
 Sixteen drift tables in `lib/core/database/tables.dart` (schema version 4). Foreign keys are enabled in `beforeOpen`.
 
-Every table has `id TEXT PRIMARY KEY` holding a lowercase RFC 4122 version 4 UUID string generated locally by `lib/core/ids/uuid.dart` (`dart:math` `Random.secure()`, no extra packages). All foreign key columns are `TEXT` referencing the parent's `id`. The two former composite-key join tables (`recipe_ingredients`, `recipe_tools`) and four former natural-key tables (`day_type_target_rows`, `week_schedule_entries`, `day_logs`, `app_settings`) keep `UNIQUE` constraints on their original keys so local semantics are unchanged while matching PowerSync's `id TEXT PRIMARY KEY` requirement. `recipes` and `tools` also include a nullable `image_path TEXT` column reserved for cloud image sync.
+Every table has `id TEXT PRIMARY KEY` holding a lowercase, time-ordered RFC 9562 version 7 UUID string generated locally by `lib/core/ids/uuid.dart` (`dart:math` `Random.secure()`, 48-bit Unix millisecond timestamp, process-local monotonic `rand_a` counter, no extra packages). Time-ordered UUIDv7 ids preserve insertion order under `ORDER BY id` (used by meal components, pantry stock, and hydration undo) without mutating stored timestamps. All foreign key columns are `TEXT` referencing the parent's `id`. The two former composite-key join tables (`recipe_ingredients`, `recipe_tools`) and four former natural-key tables (`day_type_target_rows`, `week_schedule_entries`, `day_logs`, `app_settings`) keep `UNIQUE` constraints on their original keys so local semantics are unchanged while matching PowerSync's `id TEXT PRIMARY KEY` requirement. `recipes` and `tools` also include a nullable `image_path TEXT` column reserved for cloud image sync.
 
 | Table | Purpose |
 |-------|---------|
@@ -82,9 +82,9 @@ Every table has `id TEXT PRIMARY KEY` holding a lowercase RFC 4122 version 4 UUI
 | `day_logs` | Per date (unique) fruit and vegetable portion counters (added in schema version 2) |
 | `app_settings` | Key-value store (unique `key`) for app settings, active plan selection, and shopping checklist (added in schema version 3) |
 
-On first creation the database is seeded with UUID v4 ids from `NutritionPlan.exampleDefaults()` and `WeekSchedule.exampleDefaults()` (single source of truth for the numbers), plus 6 tools and 10 common ingredients.
+On first creation the database is seeded with UUID v7 ids from `NutritionPlan.exampleDefaults()` and `WeekSchedule.exampleDefaults()` (single source of truth for the numbers), plus 6 tools and 10 common ingredients.
 
-**Migrations.** Version 1 to 2 creates `day_logs`. Version 2 to 3 creates `app_settings`. Version 3 to 4 (`lib/core/database/migration_v4.dart`) rebuilds all 16 tables inside a transaction with UUID v4 text primary keys and rewritten text foreign keys, adds nullable `image_path` to `recipes` and `tools`, remaps integer ids embedded in `app_settings` JSON values (`active_plan_selection` and `shopping_checked_ids`, dropping entries whose targets no longer exist), and verifies referential integrity with `PRAGMA foreign_key_check`. Migration tests verify v3 -> v4, v2 -> v4, and v1 -> v4 upgrades.
+**Migrations.** Version 1 to 2 creates `day_logs`. Version 2 to 3 creates `app_settings`. Version 3 to 4 (`lib/core/database/migration_v4.dart`) rebuilds all 16 tables inside a transaction with time-ordered UUID v7 text primary keys (assigned in ascending old integer-id order and deterministic natural/composite-key order so `ORDER BY id` preserves pre-migration order) and rewritten text foreign keys, adds nullable `image_path` to `recipes` and `tools`, remaps integer ids embedded in `app_settings` JSON values (`active_plan_selection` and `shopping_checked_ids`, dropping entries whose targets no longer exist), and verifies referential integrity with `PRAGMA foreign_key_check`. Migration tests verify v3 -> v4, v2 -> v4, and v1 -> v4 upgrades.
 
 **Derived, never stored:** remaining stock of a batch item, derived carbohydrate targets, per-100 g cooked values, shopping lists, plan results.
 
@@ -125,6 +125,6 @@ Validation thresholds worth knowing: yield factor must be above 0 and at most 3;
 - **Domain code:** plain unit tests with exact numbers (training day carbs 295 g at 2,450 kcal, rest day 251.25 g, planner Monday to Wednesday needs 480 g protein and 841.25 g carbs).
 - **Data layer:** in-memory `NativeDatabase` tests for DAOs, constraints, rollback and migration.
 - **Widgets:** screens mounted over an in-memory database through helpers in `test/helpers/`.
-- Current total: 296 tests, all passing, `flutter analyze` clean (as of the snapshot date in [current-status.md](current-status.md)).
+- Current total: 303 tests, all passing, `flutter analyze` clean (as of the snapshot date in [current-status.md](current-status.md)).
 
 Details and gotchas for writing tests are in [development-guide.md](development-guide.md).

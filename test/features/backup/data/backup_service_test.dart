@@ -97,9 +97,9 @@ void main() {
             reason: table.actualTableName,
           );
           expect(
-            isValidUuidV4(map['id'] as String),
+            isValidUuidV7(map['id'] as String),
             isTrue,
-            reason: '${table.actualTableName}.id must be a UUID v4',
+            reason: '${table.actualTableName}.id must be a UUID v7',
           );
         }
       }
@@ -149,7 +149,7 @@ void main() {
         doc,
         'recipes',
       ).cast<Map>().firstWhere((r) => r['name'] == 'Roast chicken');
-      expect(isValidUuidV4(recipe['id'] as String), isTrue);
+      expect(isValidUuidV7(recipe['id'] as String), isTrue);
       expect(recipe['kind'], 'proteinBase');
       expect(recipe['expected_yield_factor'], 0.72);
       expect((recipe['created_at'] as String).endsWith('Z'), isTrue);
@@ -218,7 +218,7 @@ void main() {
       final id = await target.recipesDao.saveRecipe(
         const RecipeDraft(name: 'Garlic sauce', kind: RecipeKind.sauce),
       );
-      expect(isValidUuidV4(id), isTrue);
+      expect(isValidUuidV7(id), isTrue);
       expect(existingIds, isNot(contains(id)));
     });
 
@@ -283,8 +283,8 @@ void main() {
       final recipes = await target.select(target.recipes).get();
       final chicken = recipes.singleWhere((r) => r.name == 'Roast chicken');
       final lentilRice = recipes.singleWhere((r) => r.name == 'Lentil rice');
-      expect(isValidUuidV4(chicken.id), isTrue);
-      expect(isValidUuidV4(lentilRice.id), isTrue);
+      expect(isValidUuidV7(chicken.id), isTrue);
+      expect(isValidUuidV7(lentilRice.id), isTrue);
 
       final detail = (await target.recipesDao.getRecipeDetail(chicken.id))!;
       expect(detail.ingredients.single.ingredient.name, 'Chicken breast');
@@ -296,18 +296,22 @@ void main() {
       expect(detail.steps.first.toolId, oven.id);
       expect(detail.steps.last.toolId, isNull);
 
-      // Stock and meals
+      // Stock and meals (including exact v1 integer-id ordering)
       final stock = await target.inventoryDao.loadStock();
+      expect(stock.map((s) => s.recipeName).toList(), [
+        'Lentil rice',
+        'Roast chicken',
+      ]);
       final chickenStock = stock.singleWhere(
         (s) => s.recipeName == 'Roast chicken',
       );
       expect(chickenStock.remainingG, closeTo(1150 - 180, 1e-9));
       final meals = await target.mealLogDao.loadDay(monday);
       expect(meals, hasLength(2));
-      expect(meals[0].components.map((c) => (c.label, c.grams)).toSet(), {
+      expect(meals[0].components.map((c) => (c.label, c.grams)).toList(), [
         ('Roast chicken', 180.0),
         ('Lentil rice', 220.0),
-      });
+      ]);
       expect(meals[1].components.single.label, 'Chicken breast');
       expect(meals[1].components.single.grams, 150.5);
       expect(await target.mealLogDao.watchHydrationMl(monday).first, 1250);
@@ -396,6 +400,53 @@ void main() {
       final doc = sampleV1BackupDocument();
       ((doc['data']! as Map)['tools'] as List).first['id'] = 1.5;
       await expectRejected(doc, contains('whole number'));
+    });
+
+    test('v1 import preserves integer-id and natural-key ordering even when JSON rows are shuffled', () async {
+      final doc = sampleV1BackupDocument();
+      final data = doc['data']! as Map<String, Object?>;
+      for (final table in [
+        'batch_items',
+        'meal_components',
+        'hydration_logs',
+        'week_schedule_entries',
+        'app_settings',
+      ]) {
+        final list = (data[table]! as List).reversed.toList();
+        data[table] = list;
+      }
+
+      await targetService.importJson(jsonEncode(doc));
+
+      // Stock order still matches old batch_items.id DESC (2 then 1).
+      final stock = await target.inventoryDao.loadStock();
+      expect(stock.map((s) => s.recipeName).toList(), [
+        'Lentil rice',
+        'Roast chicken',
+      ]);
+
+      // Meal 1 components still match old meal_components.id ASC (1 then 2).
+      final meals = await target.mealLogDao.loadDay(monday);
+      expect(meals[0].components.map((c) => (c.label, c.grams)).toList(), [
+        ('Roast chicken', 180.0),
+        ('Lentil rice', 220.0),
+      ]);
+
+      // Hydration undo still removes old hydration_logs.id DESC (2 then 1).
+      expect(await target.mealLogDao.undoLastHydration(monday), 750);
+      expect(await target.mealLogDao.undoLastHydration(monday), 500);
+
+      // Natural-key tables got surrogate UUIDv7s in deterministic key order.
+      final scheduleRows = await target
+          .select(target.weekScheduleEntries)
+          .get();
+      scheduleRows.sort((a, b) => a.weekday.compareTo(b.weekday));
+      for (var i = 1; i < scheduleRows.length; i++) {
+        expect(
+          scheduleRows[i].id.compareTo(scheduleRows[i - 1].id),
+          greaterThan(0),
+        );
+      }
     });
   });
 

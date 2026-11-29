@@ -18,7 +18,7 @@ replace it from such a file. This document describes the file.
   "data": {
     "user_profiles": [
       {
-        "id": "550e8400-e29b-41d4-a716-446655440000",
+        "id": "0199b8d4-9e20-7000-a716-446655440000",
         "body_weight_kg": null,
         "protein_g_per_day": 160.0,
         "fat_g_per_day": 70.0,
@@ -29,19 +29,19 @@ replace it from such a file. This document describes the file.
     ],
     "week_schedule_entries": [
       {
-        "id": "6ba7b810-9dad-41d1-80b4-00c04fd430c8",
+        "id": "0199b8d4-9e20-7001-80b4-00c04fd430c8",
         "weekday": 1,
         "day_type": "training"
       },
       {
-        "id": "6ba7b811-9dad-41d1-80b4-00c04fd430c8",
+        "id": "0199b8d4-9e20-7002-80b4-00c04fd430c8",
         "weekday": 7,
         "day_type": "rest"
       }
     ],
     "recipes": [
       {
-        "id": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+        "id": "0199b8d4-9e21-7372-a567-0e02b2c3d479",
         "name": "Roast chicken",
         "kind": "proteinBase",
         "expected_yield_factor": 0.72,
@@ -52,7 +52,7 @@ replace it from such a file. This document describes the file.
     ],
     "meal_logs": [
       {
-        "id": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+        "id": "0199b8d4-9e22-7bad-9bdd-2b0d7b3dcb6d",
         "date": "2026-10-05T03:00:00.000Z",
         "slot": 1,
         "day_type": "training"
@@ -76,9 +76,10 @@ replace it from such a file. This document describes the file.
 
 - Keys are the SQL column names (`snake_case`), so renaming a Dart field does
   not change the format.
-- Primary and foreign keys in format v2 are lowercase RFC 4122 version 4 UUID
-  strings (`id` on every table). They are exported as-is so relations survive
-  the round trip.
+- Primary and foreign keys in format v2 are lowercase, time-ordered RFC 9562
+  version 7 UUID strings (`id` on every table), so lexical `ORDER BY id`
+  preserves insertion order. They are exported as-is so relations and ordering
+  survive the round trip.
 - Numbers are JSON numbers; booleans are `true` / `false`.
 - Enums are stored by name: `day_type` is `training` or `rest`; `kind` is one
   of the `RecipeKind` names (`proteinBase`, `carbBase`, ...).
@@ -118,12 +119,15 @@ it erases anything.
 Format v1 backups (exported from schema versions 1 to 3 with integer primary
 keys and natural/composite keys) remain fully importable:
 
-1. Every row in the 10 integer-PK tables receives a fresh v4 UUID, and every
-   foreign key column referencing it is rewritten consistently to that UUID.
+1. Every row in the 10 integer-PK tables receives a fresh time-ordered v7 UUID
+   generated in ascending order of the old integer `id` (so `ORDER BY id`
+   reproduces the v1 order), and every foreign key column referencing it is
+   rewritten consistently to that UUID.
 2. Every row in the 2 composite-key join tables (`recipe_ingredients`,
    `recipe_tools`) and 4 natural-key tables (`day_type_target_rows`,
    `week_schedule_entries`, `day_logs`, `app_settings`) receives a fresh
-   surrogate v4 UUID `id`.
+   surrogate v7 UUID `id` generated in deterministic ascending order of its old
+   key.
 3. Integer ids embedded in `app_settings` JSON values
    (`active_plan_selection` and `shopping_checked_ids`) are remapped to the
    corresponding new UUIDs; entries whose target row does not exist are

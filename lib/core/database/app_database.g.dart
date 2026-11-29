@@ -17,7 +17,7 @@ class $UserProfilesTable extends UserProfiles
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
-    clientDefault: newUuid,
+    clientDefault: newId,
   );
   static const VerificationMeta _bodyWeightKgMeta = const VerificationMeta(
     'bodyWeightKg',
@@ -512,7 +512,7 @@ class $DayTypeTargetRowsTable extends DayTypeTargetRows
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
-    clientDefault: newUuid,
+    clientDefault: newId,
   );
   @override
   late final GeneratedColumnWithTypeConverter<DayType, String> dayType =
@@ -1323,7 +1323,7 @@ class $WeekScheduleEntriesTable extends WeekScheduleEntries
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
-    clientDefault: newUuid,
+    clientDefault: newId,
   );
   static const VerificationMeta _weekdayMeta = const VerificationMeta(
     'weekday',
@@ -1592,7 +1592,7 @@ class $IngredientsTable extends Ingredients
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
-    clientDefault: newUuid,
+    clientDefault: newId,
   );
   static const VerificationMeta _nameMeta = const VerificationMeta('name');
   @override
@@ -2252,7 +2252,7 @@ class $ToolsTable extends Tools with TableInfo<$ToolsTable, Tool> {
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
-    clientDefault: newUuid,
+    clientDefault: newId,
   );
   static const VerificationMeta _nameMeta = const VerificationMeta('name');
   @override
@@ -2509,7 +2509,7 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, Recipe> {
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
-    clientDefault: newUuid,
+    clientDefault: newId,
   );
   static const VerificationMeta _nameMeta = const VerificationMeta('name');
   @override
@@ -2978,7 +2978,7 @@ class $RecipeIngredientsTable extends RecipeIngredients
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
-    clientDefault: newUuid,
+    clientDefault: newId,
   );
   static const VerificationMeta _recipeIdMeta = const VerificationMeta(
     'recipeId',
@@ -3300,7 +3300,7 @@ class $RecipeStepsTable extends RecipeSteps
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
-    clientDefault: newUuid,
+    clientDefault: newId,
   );
   static const VerificationMeta _recipeIdMeta = const VerificationMeta(
     'recipeId',
@@ -3760,7 +3760,7 @@ class $RecipeToolsTable extends RecipeTools
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
-    clientDefault: newUuid,
+    clientDefault: newId,
   );
   static const VerificationMeta _recipeIdMeta = const VerificationMeta(
     'recipeId',
@@ -4027,7 +4027,7 @@ class $BatchSessionsTable extends BatchSessions
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
-    clientDefault: newUuid,
+    clientDefault: newId,
   );
   static const VerificationMeta _cookedOnMeta = const VerificationMeta(
     'cookedOn',
@@ -4337,7 +4337,7 @@ class $BatchItemsTable extends BatchItems
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
-    clientDefault: newUuid,
+    clientDefault: newId,
   );
   static const VerificationMeta _batchSessionIdMeta = const VerificationMeta(
     'batchSessionId',
@@ -4713,7 +4713,7 @@ class $MealLogsTable extends MealLogs with TableInfo<$MealLogsTable, MealLog> {
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
-    clientDefault: newUuid,
+    clientDefault: newId,
   );
   static const VerificationMeta _dateMeta = const VerificationMeta('date');
   @override
@@ -5027,7 +5027,7 @@ class $MealComponentsTable extends MealComponents
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
-    clientDefault: newUuid,
+    clientDefault: newId,
   );
   static const VerificationMeta _mealLogIdMeta = const VerificationMeta(
     'mealLogId',
@@ -5407,7 +5407,7 @@ class $HydrationLogsTable extends HydrationLogs
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
-    clientDefault: newUuid,
+    clientDefault: newId,
   );
   static const VerificationMeta _dateMeta = const VerificationMeta('date');
   @override
@@ -5705,7 +5705,7 @@ class $DayLogsTable extends DayLogs with TableInfo<$DayLogsTable, DayLog> {
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
-    clientDefault: newUuid,
+    clientDefault: newId,
   );
   static const VerificationMeta _dateMeta = const VerificationMeta('date');
   @override
@@ -6020,7 +6020,7 @@ class $AppSettingsTable extends AppSettings
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
-    clientDefault: newUuid,
+    clientDefault: newId,
   );
   static const VerificationMeta _keyMeta = const VerificationMeta('key');
   @override

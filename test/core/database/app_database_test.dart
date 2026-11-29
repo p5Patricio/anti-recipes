@@ -95,7 +95,7 @@ void main() {
       expect(emitted.last!.proteinGPerDay, 170);
     });
 
-    test('starter tools and ingredients are seeded with UUID v4 ids', () async {
+    test('starter tools and ingredients are seeded with UUID v7 ids', () async {
       final tools = await db.select(db.tools).get();
       final ingredients = await db.select(db.ingredients).get();
       final profiles = await db.select(db.userProfiles).get();
@@ -115,7 +115,7 @@ void main() {
         ...dayTargets.map((d) => d.id),
         ...schedule.map((s) => s.id),
       ]) {
-        expect(isValidUuidV4(id), isTrue, reason: 'Expected UUID v4: $id');
+        expect(isValidUuidV7(id), isTrue, reason: 'Expected UUID v7: $id');
       }
     });
   });

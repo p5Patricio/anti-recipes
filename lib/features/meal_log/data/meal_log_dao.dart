@@ -101,7 +101,7 @@ class MealLogDao extends DatabaseAccessor<AppDatabase> with _$MealLogDaoMixin {
             .getSingleOrNull();
     final String id;
     if (existing == null) {
-      id = newUuid();
+      id = newId();
       await into(mealLogs).insert(
         MealLogsCompanion.insert(
           id: Value(id),
@@ -121,7 +121,7 @@ class MealLogDao extends DatabaseAccessor<AppDatabase> with _$MealLogDaoMixin {
       b.insertAll(mealComponents, [
         for (final c in components)
           MealComponentsCompanion.insert(
-            id: Value(newUuid()),
+            id: Value(newId()),
             mealLogId: id,
             batchItemId: Value(c.batchItemId),
             ingredientId: Value(c.ingredientId),
@@ -230,41 +230,22 @@ class MealLogDao extends DatabaseAccessor<AppDatabase> with _$MealLogDaoMixin {
     ];
   }
 
-  Future<String> addHydration(DateTime date, int ml, {DateTime? loggedAt}) =>
-      transaction(() async {
-        final day = dateOnly(date);
-        var stamp = loggedAt ?? DateTime.now();
-        if (loggedAt == null) {
-          // Ensure strictly increasing timestamps at whole-second resolution so
-          // undoLastHydration deterministically removes the latest entry even
-          // when multiple entries are logged within the same second.
-          final latest =
-              await (select(hydrationLogs)
-                    ..where((h) => h.date.equals(day))
-                    ..orderBy([(h) => OrderingTerm.desc(h.loggedAt)])
-                    ..limit(1))
-                  .getSingleOrNull();
-          if (latest != null) {
-            final latestSec = latest.loggedAt.millisecondsSinceEpoch ~/ 1000;
-            final stampSec = stamp.millisecondsSinceEpoch ~/ 1000;
-            if (stampSec <= latestSec) {
-              stamp = DateTime.fromMillisecondsSinceEpoch(
-                (latestSec + 1) * 1000,
-              );
-            }
-          }
-        }
-        final id = newUuid();
-        await into(hydrationLogs).insert(
-          HydrationLogsCompanion.insert(
-            id: Value(id),
-            date: day,
-            ml: ml,
-            loggedAt: Value(stamp),
-          ),
-        );
-        return id;
-      });
+  Future<String> addHydration(
+    DateTime date,
+    int ml, {
+    DateTime? loggedAt,
+  }) async {
+    final id = newId();
+    await into(hydrationLogs).insert(
+      HydrationLogsCompanion.insert(
+        id: Value(id),
+        date: dateOnly(date),
+        ml: ml,
+        loggedAt: Value(loggedAt ?? DateTime.now()),
+      ),
+    );
+    return id;
+  }
 
   Stream<int> watchHydrationMl(DateTime date) {
     final total = hydrationLogs.ml.sum();
@@ -281,10 +262,7 @@ class MealLogDao extends DatabaseAccessor<AppDatabase> with _$MealLogDaoMixin {
     final last =
         await (select(hydrationLogs)
               ..where((h) => h.date.equals(dateOnly(date)))
-              ..orderBy([
-                (h) => OrderingTerm.desc(h.loggedAt),
-                (h) => OrderingTerm.desc(h.id),
-              ])
+              ..orderBy([(h) => OrderingTerm.desc(h.id)])
               ..limit(1))
             .getSingleOrNull();
     if (last == null) return null;
@@ -321,7 +299,7 @@ class MealLogDao extends DatabaseAccessor<AppDatabase> with _$MealLogDaoMixin {
     } else {
       await into(dayLogs).insert(
         DayLogsCompanion.insert(
-          id: Value(newUuid()),
+          id: Value(newId()),
           date: day,
           fruitPortions: Value(fruit),
           vegPortions: Value(veg),

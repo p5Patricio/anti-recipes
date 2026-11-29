@@ -6,7 +6,7 @@ import '../ids/uuid.dart';
 
 /// Single-row profile holding the daily macro targets.
 class UserProfiles extends Table {
-  TextColumn get id => text().clientDefault(newUuid)();
+  TextColumn get id => text().clientDefault(newId)();
   RealColumn get bodyWeightKg => real().nullable()();
   RealColumn get proteinGPerDay => real()();
   RealColumn get fatGPerDay => real()();
@@ -19,7 +19,7 @@ class UserProfiles extends Table {
 }
 
 class DayTypeTargetRows extends Table {
-  TextColumn get id => text().clientDefault(newUuid)();
+  TextColumn get id => text().clientDefault(newId)();
   TextColumn get dayType => textEnum<DayType>().unique()();
   RealColumn get kcalMin => real()();
   RealColumn get kcalMax => real()();
@@ -39,7 +39,7 @@ class DayTypeTargetRows extends Table {
 }
 
 class WeekScheduleEntries extends Table {
-  TextColumn get id => text().clientDefault(newUuid)();
+  TextColumn get id => text().clientDefault(newId)();
 
   /// 1 = Monday .. 7 = Sunday.
   IntColumn get weekday =>
@@ -53,7 +53,7 @@ class WeekScheduleEntries extends Table {
 
 /// Raw nutrient values per 100 g.
 class Ingredients extends Table {
-  TextColumn get id => text().clientDefault(newUuid)();
+  TextColumn get id => text().clientDefault(newId)();
   TextColumn get name => text().unique()();
   TextColumn get category => text()();
   BoolColumn get isFruit => boolean().withDefault(const Constant(false))();
@@ -70,7 +70,7 @@ class Ingredients extends Table {
 }
 
 class Tools extends Table {
-  TextColumn get id => text().clientDefault(newUuid)();
+  TextColumn get id => text().clientDefault(newId)();
   TextColumn get name => text().unique()();
   TextColumn get imagePath => text().nullable()();
 
@@ -79,7 +79,7 @@ class Tools extends Table {
 }
 
 class Recipes extends Table {
-  TextColumn get id => text().clientDefault(newUuid)();
+  TextColumn get id => text().clientDefault(newId)();
   TextColumn get name => text()();
   TextColumn get kind => textEnum<RecipeKind>()();
   RealColumn get expectedYieldFactor =>
@@ -93,7 +93,7 @@ class Recipes extends Table {
 }
 
 class RecipeIngredients extends Table {
-  TextColumn get id => text().clientDefault(newUuid)();
+  TextColumn get id => text().clientDefault(newId)();
   TextColumn get recipeId =>
       text().references(Recipes, #id, onDelete: KeyAction.cascade)();
   TextColumn get ingredientId =>
@@ -110,7 +110,7 @@ class RecipeIngredients extends Table {
 }
 
 class RecipeSteps extends Table {
-  TextColumn get id => text().clientDefault(newUuid)();
+  TextColumn get id => text().clientDefault(newId)();
   TextColumn get recipeId =>
       text().references(Recipes, #id, onDelete: KeyAction.cascade)();
   IntColumn get position => integer()();
@@ -125,7 +125,7 @@ class RecipeSteps extends Table {
 }
 
 class RecipeTools extends Table {
-  TextColumn get id => text().clientDefault(newUuid)();
+  TextColumn get id => text().clientDefault(newId)();
   TextColumn get recipeId =>
       text().references(Recipes, #id, onDelete: KeyAction.cascade)();
   TextColumn get toolId =>
@@ -141,7 +141,7 @@ class RecipeTools extends Table {
 }
 
 class BatchSessions extends Table {
-  TextColumn get id => text().clientDefault(newUuid)();
+  TextColumn get id => text().clientDefault(newId)();
   DateTimeColumn get cookedOn => dateTime()();
   DateTimeColumn get coversFrom => dateTime()();
   DateTimeColumn get coversTo => dateTime()();
@@ -151,7 +151,7 @@ class BatchSessions extends Table {
 }
 
 class BatchItems extends Table {
-  TextColumn get id => text().clientDefault(newUuid)();
+  TextColumn get id => text().clientDefault(newId)();
   TextColumn get batchSessionId =>
       text().references(BatchSessions, #id, onDelete: KeyAction.cascade)();
   TextColumn get recipeId =>
@@ -164,7 +164,7 @@ class BatchItems extends Table {
 }
 
 class MealLogs extends Table {
-  TextColumn get id => text().clientDefault(newUuid)();
+  TextColumn get id => text().clientDefault(newId)();
 
   /// Local midnight of the calendar day (see `dateOnly`).
   DateTimeColumn get date => dateTime()();
@@ -184,7 +184,7 @@ class MealLogs extends Table {
 }
 
 class MealComponents extends Table {
-  TextColumn get id => text().clientDefault(newUuid)();
+  TextColumn get id => text().clientDefault(newId)();
   TextColumn get mealLogId =>
       text().references(MealLogs, #id, onDelete: KeyAction.cascade)();
   TextColumn get batchItemId => text().nullable().references(
@@ -209,7 +209,7 @@ class MealComponents extends Table {
 }
 
 class HydrationLogs extends Table {
-  TextColumn get id => text().clientDefault(newUuid)();
+  TextColumn get id => text().clientDefault(newId)();
   DateTimeColumn get date => dateTime()();
   IntColumn get ml => integer()();
   DateTimeColumn get loggedAt => dateTime().withDefault(currentDateAndTime)();
@@ -221,7 +221,7 @@ class HydrationLogs extends Table {
 /// Per-day counters that are not tied to a logged meal (fruit and vegetable
 /// portions). A row exists only once the day was touched.
 class DayLogs extends Table {
-  TextColumn get id => text().clientDefault(newUuid)();
+  TextColumn get id => text().clientDefault(newId)();
 
   /// Local midnight of the calendar day (see `dateOnly`).
   DateTimeColumn get date => dateTime().unique()();
@@ -235,7 +235,7 @@ class DayLogs extends Table {
 /// Key-value store for app settings, user preferences, and UI session state
 /// (e.g. active plan selection, shopping checklist, onboarding status, theme mode).
 class AppSettings extends Table {
-  TextColumn get id => text().clientDefault(newUuid)();
+  TextColumn get id => text().clientDefault(newId)();
   TextColumn get key => text().unique()();
   TextColumn get value => text()();
 

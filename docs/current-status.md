@@ -1,6 +1,6 @@
 # Current status
 
-Snapshot: **2026-11-28**. `main` holds the MVP, CI, Milestone 1 (PR #10), branding/dark theme (PR #11), and English/Spanish localization (PRs #13 and #14). On branch `feat/uuid-ids`, cloud sync phase **P1** (schema v4 with UUID v4 text primary keys on all 16 tables, v3->v4 migration, and backup format v2 with v1 import) is implemented locally.
+Snapshot: **2026-11-28**. `main` holds the MVP, CI, Milestone 1 (PR #10), branding/dark theme (PR #11), and English/Spanish localization (PRs #13 and #14). On branch `feat/uuid-ids`, cloud sync phase **P1** (schema v4 with time-ordered UUID v7 text primary keys on all 16 tables, v3->v4 migration, and backup format v2 with v1 import) is implemented locally.
 
 ## Summary
 
@@ -10,7 +10,7 @@ The MVP defined in [product-vision.md](product-vision.md) is **fully implemented
 |-------|--------|----------|
 | `dart format lib test` | No changes needed (161 files) | Yes, on 2026-11-28 with P1 applied |
 | `flutter analyze` | No issues | Yes, on 2026-11-28 with P1 applied |
-| `flutter test` | 296 tests passing | Yes, on 2026-11-28 with P1 applied |
+| `flutter test` | 303 tests passing | Yes, on 2026-11-28 with P1 applied |
 | Debug APK build | Succeeds (first build about 6 minutes, includes Gradle and NDK downloads) | Yes |
 | Boot on Android 16 emulator | App starts and shows the Today dashboard in the dark theme; splash, app bar logo and launcher icon render correctly | Yes (screenshots, 2026-11-27) |
 | Manual walk-through of recipes, pantry, planner, backup | Not done | No |
@@ -83,11 +83,11 @@ Seeded data: the 10 starter ingredients and 6 starter tools are stored as Englis
 
 Local-only preparation for PowerSync + Supabase (no cloud code or new packages):
 
-- **UUID v4 helper** in `lib/core/ids/uuid.dart` using `dart:math` `Random.secure()`.
-- **Schema v4**: all 16 tables have `id TEXT PRIMARY KEY` (lowercase RFC 4122 v4 UUID); all foreign keys are `TEXT`; the 2 composite-key join tables and 4 natural-key tables keep `UNIQUE` constraints on their original keys; `recipes` and `tools` add nullable `image_path TEXT` (reserved for P6).
-- **Transactional migration v3 -> v4** (`lib/core/database/migration_v4.dart`) converts all existing data, rewrites every foreign key, remaps integer ids inside `app_settings` (`active_plan_selection`, `shopping_checked_ids`, dropping dangling references), verifies `PRAGMA foreign_key_check`, and preserves v1 -> v2 -> v3 -> v4 upgrades.
-- **Backup format v2**: exports text UUIDs with deterministic per-table `ORDER BY` (no `rowid`); imports both v2 and v1 (integer id) backups atomically with consistent UUID and `app_settings` remapping.
-- **DAOs and app layers**: all entity ids changed from `int` to `String`; the 5 `insertOnConflictUpdate` sites switched to select-then-update/insert; hydration undo uses deterministic `logged_at DESC, id DESC` ordering.
+- **Time-ordered UUID v7 helper** in `lib/core/ids/uuid.dart` (`newId`, `isValidUuidV7`, `UuidV7Generator`): RFC 9562 v7 (48-bit Unix ms timestamp + process-local monotonic `rand_a` counter + `Random.secure()`), so lexical `ORDER BY id` preserves insertion order for meal components, pantry stock, and hydration undo without mutating timestamps.
+- **Schema v4**: all 16 tables have `id TEXT PRIMARY KEY` (lowercase RFC 9562 v7 UUID); all foreign keys are `TEXT`; the 2 composite-key join tables and 4 natural-key tables keep `UNIQUE` constraints on their original keys; `recipes` and `tools` add nullable `image_path TEXT` (reserved for P6).
+- **Transactional migration v3 -> v4** (`lib/core/database/migration_v4.dart`) assigns UUID v7 ids in ascending old integer-id order (and deterministic old natural/composite-key order), rewrites every foreign key, remaps integer ids inside `app_settings` (`active_plan_selection`, `shopping_checked_ids`, dropping dangling references), verifies `PRAGMA foreign_key_check`, and preserves v1 -> v2 -> v3 -> v4 upgrades.
+- **Backup format v2**: exports text UUIDs with deterministic per-table `ORDER BY` (no `rowid`); imports both v2 and v1 (integer id) backups atomically with ascending old-key UUID v7 assignment and `app_settings` remapping.
+- **DAOs and app layers**: all entity ids changed from `int` to `String`; the 5 `insertOnConflictUpdate` sites switched to select-then-update/insert; `addHydration` stores `loggedAt ?? DateTime.now()` unmodified and `undoLastHydration` orders by `id DESC` using monotonic UUIDv7 ids.
 
 ## Review status
 

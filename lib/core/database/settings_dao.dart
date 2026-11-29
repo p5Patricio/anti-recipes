@@ -30,11 +30,7 @@ class SettingsDao extends DatabaseAccessor<AppDatabase>
       );
     } else {
       await into(appSettings).insert(
-        AppSettingsCompanion.insert(
-          id: Value(newUuid()),
-          key: key,
-          value: value,
-        ),
+        AppSettingsCompanion.insert(id: Value(newId()), key: key, value: value),
       );
     }
   });

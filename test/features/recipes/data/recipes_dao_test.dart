@@ -99,7 +99,7 @@ void main() {
     test('recipe referenced by a batch item is in use and protected', () async {
       final id = await saveRecipe();
       expect(await dao.isRecipeInUse(id), isFalse);
-      final session = newUuid();
+      final session = newId();
       await db
           .into(db.batchSessions)
           .insert(
@@ -137,7 +137,7 @@ void main() {
         expect(lines.single.ingredientName, 'Chicken breast');
         expect(lines.single.category, 'protein');
         expect(lines.single.servingG, isNull);
-        expect(isValidUuidV4(lines.single.ingredientId), isTrue);
+        expect(isValidUuidV7(lines.single.ingredientId), isTrue);
       },
     );
   });
@@ -145,7 +145,7 @@ void main() {
   group('tools', () {
     test('addTool appends and rejects duplicates', () async {
       final id = await dao.addTool('Blender');
-      expect(isValidUuidV4(id), isTrue);
+      expect(isValidUuidV7(id), isTrue);
       final names = (await dao.watchTools().first).map((t) => t.name);
       expect(names, contains('Blender'));
       await expectLater(dao.addTool('Blender'), throwsA(anything));

@@ -248,11 +248,13 @@ class BackupCodec {
       for (final t in _v1IntPkTables) t: <int, String>{},
     };
 
-    // Pass 1: assign UUIDs for every integer-PK table. Duplicate old ids
-    // deliberately reuse the same UUID so SQLite still rejects duplicates.
+    // Pass 1: assign monotonic UUIDv7s for every integer-PK table in ascending
+    // order of the old integer id so ORDER BY id reproduces the v1 order.
+    // Duplicate old ids deliberately reuse the same UUID so SQLite still
+    // rejects duplicates.
     for (final table in _v1IntPkTables) {
       final rows = rawTables[table] ?? const [];
-      final map = idMaps[table]!;
+      final distinctOldIds = <int>{};
       for (var i = 0; i < rows.length; i++) {
         final oldId = _parseV1IntId(
           rows[i]['id'],
@@ -261,7 +263,12 @@ class BackupCodec {
           column: 'id',
           nullable: false,
         )!;
-        map.putIfAbsent(oldId, newUuid);
+        distinctOldIds.add(oldId);
+      }
+      final sortedOldIds = distinctOldIds.toList()..sort();
+      final map = idMaps[table]!;
+      for (final oldId in sortedOldIds) {
+        map[oldId] = newId();
       }
     }
 
@@ -274,7 +281,7 @@ class BackupCodec {
       if (existing != null) return existing;
       return danglingFks
           .putIfAbsent(parentTable, () => <int, String>{})
-          .putIfAbsent(oldId, newUuid);
+          .putIfAbsent(oldId, newId);
     }
 
     // Pass 2: rewrite rows with UUID primary keys, UUID FKs, and remapped settings.
@@ -284,6 +291,18 @@ class BackupCodec {
       final rows = rawTables[table] ?? const [];
       final fkSpecs = _v1ForeignKeys[table] ?? const [];
       final outRows = <Map<String, Object?>>[];
+
+      // For natural/composite-key tables, assign surrogate UUIDv7s in
+      // deterministic ascending order of the old key.
+      Map<int, String>? surrogateIds;
+      if (!_v1IntPkTables.contains(table)) {
+        surrogateIds = <int, String>{};
+        for (final idx in _sortedIndicesForV1Key(table, rows)) {
+          if (!rows[idx].containsKey('id')) {
+            surrogateIds[idx] = newId();
+          }
+        }
+      }
 
       for (var i = 0; i < rows.length; i++) {
         final copy = Map<String, Object?>.of(rows[i]);
@@ -297,9 +316,8 @@ class BackupCodec {
             nullable: false,
           )!;
           copy['id'] = idMaps[table]![oldId]!;
-        } else {
-          // Natural or composite key table in v1: assign a surrogate UUID id.
-          copy.putIfAbsent('id', newUuid);
+        } else if (surrogateIds!.containsKey(i)) {
+          copy['id'] = surrogateIds[i]!;
         }
 
         for (final fk in fkSpecs) {
@@ -336,6 +354,82 @@ class BackupCodec {
     }
 
     return upgraded;
+  }
+
+  List<int> _sortedIndicesForV1Key(
+    String table,
+    List<Map<String, Object?>> rows,
+  ) {
+    final indices = List<int>.generate(rows.length, (i) => i);
+    indices.sort((a, b) {
+      final cmp = _compareV1NaturalKey(table, rows[a], rows[b]);
+      return cmp != 0 ? cmp : a.compareTo(b);
+    });
+    return indices;
+  }
+
+  int _compareV1NaturalKey(
+    String table,
+    Map<String, Object?> a,
+    Map<String, Object?> b,
+  ) {
+    switch (table) {
+      case 'day_type_target_rows':
+        return _compareStrings(a['day_type'], b['day_type']);
+      case 'week_schedule_entries':
+        return _compareInts(a['weekday'], b['weekday']);
+      case 'recipe_ingredients':
+        final byRecipe = _compareInts(a['recipe_id'], b['recipe_id']);
+        return byRecipe != 0
+            ? byRecipe
+            : _compareInts(a['ingredient_id'], b['ingredient_id']);
+      case 'recipe_tools':
+        final byRecipe = _compareInts(a['recipe_id'], b['recipe_id']);
+        return byRecipe != 0
+            ? byRecipe
+            : _compareInts(a['tool_id'], b['tool_id']);
+      case 'day_logs':
+        return _compareDates(a['date'], b['date']);
+      case 'app_settings':
+        return _compareStrings(a['key'], b['key']);
+      default:
+        return 0;
+    }
+  }
+
+  int _compareInts(Object? a, Object? b) {
+    int? asInt(Object? v) {
+      if (v is int) return v;
+      if (v is double && v == v.truncateToDouble()) return v.toInt();
+      return null;
+    }
+
+    final ia = asInt(a);
+    final ib = asInt(b);
+    if (ia != null && ib != null) return ia.compareTo(ib);
+    if (ia != null) return -1;
+    if (ib != null) return 1;
+    return 0;
+  }
+
+  int _compareStrings(Object? a, Object? b) {
+    final sa = a is String ? a : null;
+    final sb = b is String ? b : null;
+    if (sa != null && sb != null) return sa.compareTo(sb);
+    if (sa != null) return -1;
+    if (sb != null) return 1;
+    return 0;
+  }
+
+  int _compareDates(Object? a, Object? b) {
+    final da = a is String ? DateTime.tryParse(a)?.toUtc() : null;
+    final db = b is String ? DateTime.tryParse(b)?.toUtc() : null;
+    if (da != null && db != null) {
+      return da.microsecondsSinceEpoch.compareTo(db.microsecondsSinceEpoch);
+    }
+    if (da != null) return -1;
+    if (db != null) return 1;
+    return _compareStrings(a, b);
   }
 
   int? _parseV1IntId(

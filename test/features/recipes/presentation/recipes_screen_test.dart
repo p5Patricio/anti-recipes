@@ -183,7 +183,7 @@ void main() {
 
   uiTest('a recipe used by a batch cannot be deleted', (tester) async {
     final id = await seedRecipe('Grilled chicken');
-    final session = newUuid();
+    final session = newId();
     await db
         .into(db.batchSessions)
         .insert(

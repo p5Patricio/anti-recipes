@@ -67,7 +67,7 @@ class TargetsDao extends DatabaseAccessor<AppDatabase> with _$TargetsDaoMixin {
     } else {
       await into(userProfiles).insert(
         UserProfilesCompanion.insert(
-          id: Value(newUuid()),
+          id: Value(newId()),
           proteinGPerDay: plan.proteinGPerDay,
           fatGPerDay: plan.fatGPerDay,
           mealsPerDay: plan.mealsPerDay,
@@ -103,7 +103,7 @@ class TargetsDao extends DatabaseAccessor<AppDatabase> with _$TargetsDaoMixin {
       } else {
         await into(dayTypeTargetRows).insert(
           DayTypeTargetRowsCompanion.insert(
-            id: Value(newUuid()),
+            id: Value(newId()),
             dayType: entry.key,
             kcalMin: t.kcal.min,
             kcalMax: t.kcal.max,
@@ -156,7 +156,7 @@ class TargetsDao extends DatabaseAccessor<AppDatabase> with _$TargetsDaoMixin {
       } else {
         await into(weekScheduleEntries).insert(
           WeekScheduleEntriesCompanion.insert(
-            id: Value(newUuid()),
+            id: Value(newId()),
             weekday: e.key,
             dayType: e.value,
           ),
