@@ -61,4 +61,6 @@ node_modules/
 .env
 .expo/
 dist/
+apps/mobile/android/
+apps/mobile/ios/
 

@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "anti-recipes",
+    "slug": "anti-recipes",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/branding/logo_duck_foreground.png",
+    "scheme": "anti-recipes",
+    "userInterfaceStyle": "dark",
+    "android": {
+      "package": "com.antirecipes.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#000000",
+        "foregroundImage": "./assets/branding/logo_duck_foreground.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#000000",
+          "image": "./assets/branding/logo_duck.png",
+          "imageWidth": 200
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}
