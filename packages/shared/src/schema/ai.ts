@@ -1,0 +1,77 @@
+import { z } from 'zod';
+import { recipeKindSchema } from './entities';
+
+export const aiLocaleSchema = z.enum(['en', 'es']);
+export type AiLocale = z.infer<typeof aiLocaleSchema>;
+
+export const recipeDraftIngredientSchema = z
+  .object({
+    ingredientId: z.string().min(1),
+    rawGrams: z.number().finite().positive(),
+  })
+  .strict();
+
+export type RecipeDraftIngredient = z.infer<typeof recipeDraftIngredientSchema>;
+
+export const recipeDraftSchema = z
+  .object({
+    name: z.string().trim().min(1),
+    kind: recipeKindSchema,
+    servings: z.number().finite().positive(),
+    ingredients: z.array(recipeDraftIngredientSchema).min(1),
+    steps: z.array(z.string().trim().min(1)).min(1),
+    toolNames: z.array(z.string().trim().min(1)),
+  })
+  .strict();
+
+export type RecipeDraft = z.infer<typeof recipeDraftSchema>;
+
+export const ingredientMacrosSchema = z
+  .object({
+    kcal: z.number().finite().min(0).max(900),
+    protein: z.number().finite().min(0).max(100),
+    fat: z.number().finite().min(0).max(100),
+    fiber: z.number().finite().min(0).max(100),
+  })
+  .strict()
+  .superRefine((macros, ctx) => {
+    if (macros.protein + macros.fat + macros.fiber > 100) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'protein + fat + fiber must not exceed 100 g per 100 g',
+      });
+    }
+  });
+
+export type IngredientMacros = z.infer<typeof ingredientMacrosSchema>;
+
+export const recipeFromIngredientsRequestSchema = z
+  .object({
+    locale: aiLocaleSchema,
+    ingredients: z
+      .array(
+        z
+          .object({
+            id: z.string().min(1),
+            name: z.string().trim().min(1),
+          })
+          .strict(),
+      )
+      .min(1),
+  })
+  .strict();
+
+export type RecipeFromIngredientsRequest = z.infer<
+  typeof recipeFromIngredientsRequestSchema
+>;
+
+export const ingredientMacrosRequestSchema = z
+  .object({
+    locale: aiLocaleSchema,
+    name: z.string().trim().min(1),
+  })
+  .strict();
+
+export type IngredientMacrosRequest = z.infer<
+  typeof ingredientMacrosRequestSchema
+>;

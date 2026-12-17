@@ -1,13 +1,13 @@
 import { timingSafeEqual } from 'node:crypto';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { Db } from 'mongodb';
+import type { GeminiClient } from './ai/geminiClient';
+import { registerAiRoutes } from './routes/ai';
 import { registerExportRoutes } from './routes/export';
 import { registerHealthRoute } from './routes/health';
 import { registerSyncRoutes } from './routes/sync';
 
-export interface GeminiClient {
-  generateJson(prompt: string, schema: object): Promise<unknown>;
-}
+export type { GeminiClient } from './ai/geminiClient';
 
 export interface AppDeps {
   readonly db: Db;
@@ -43,6 +43,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   registerHealthRoute(app);
   registerSyncRoutes(app, deps.db);
   registerExportRoutes(app, deps.db);
+  registerAiRoutes(app, deps.gemini ?? null);
 
   return app;
 }

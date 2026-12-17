@@ -194,3 +194,17 @@ export {
   type MergeResult,
   type VersionedRow,
 } from './backup/merge';
+export {
+  aiLocaleSchema,
+  ingredientMacrosRequestSchema,
+  ingredientMacrosSchema,
+  recipeDraftIngredientSchema,
+  recipeDraftSchema,
+  recipeFromIngredientsRequestSchema,
+  type AiLocale,
+  type IngredientMacros,
+  type IngredientMacrosRequest,
+  type RecipeDraft,
+  type RecipeDraftIngredient,
+  type RecipeFromIngredientsRequest,
+} from './schema/ai';

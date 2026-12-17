@@ -1,3 +1,4 @@
+import { createGeminiClient } from './ai/geminiClient';
 import { buildApp } from './app';
 import { loadConfig, loadLocalEnv } from './config';
 import { connectMongo } from './db/mongo';
@@ -7,9 +8,11 @@ async function main(): Promise<void> {
   const config = loadConfig();
 
   const { client, db } = await connectMongo(config.mongodbUri);
+  const gemini = createGeminiClient(config.geminiApiKey, config.geminiModel);
   const app = buildApp({
     db,
     token: config.apiToken,
+    gemini,
   });
 
   const shutdown = async () => {

@@ -1,0 +1,86 @@
+import {
+  RECIPE_KINDS,
+  type IngredientMacrosRequest,
+  type RecipeFromIngredientsRequest,
+} from '@anti-recipes/shared';
+
+export const RECIPE_DRAFT_JSON_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['name', 'kind', 'servings', 'ingredients', 'steps', 'toolNames'],
+  properties: {
+    name: { type: 'string', minLength: 1 },
+    kind: { type: 'string', enum: [...RECIPE_KINDS] },
+    servings: { type: 'number', minimum: 1 },
+    ingredients: {
+      type: 'array',
+      minItems: 1,
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['ingredientId', 'rawGrams'],
+        properties: {
+          ingredientId: { type: 'string', minLength: 1 },
+          rawGrams: { type: 'number', exclusiveMinimum: 0 },
+        },
+      },
+    },
+    steps: {
+      type: 'array',
+      minItems: 1,
+      items: { type: 'string', minLength: 1 },
+    },
+    toolNames: {
+      type: 'array',
+      items: { type: 'string', minLength: 1 },
+    },
+  },
+} as const;
+
+export const INGREDIENT_MACROS_JSON_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['kcal', 'protein', 'fat', 'fiber'],
+  properties: {
+    kcal: { type: 'number', minimum: 0, maximum: 900 },
+    protein: { type: 'number', minimum: 0, maximum: 100 },
+    fat: { type: 'number', minimum: 0, maximum: 100 },
+    fiber: { type: 'number', minimum: 0, maximum: 100 },
+  },
+} as const;
+
+function languageInstruction(locale: 'en' | 'es'): string {
+  return locale === 'es'
+    ? 'Respond in neutral Latin American Spanish.'
+    : 'Respond in clear English.';
+}
+
+export function buildRecipeFromIngredientsPrompt(
+  input: RecipeFromIngredientsRequest,
+): string {
+  const ingredientLines = input.ingredients
+    .map((item) => `- id: "${item.id}", name: "${item.name}"`)
+    .join('\n');
+
+  return [
+    'Create one practical batch-cooking recipe draft using ONLY ingredients from the list below.',
+    languageInstruction(input.locale),
+    `Choose "kind" from: ${RECIPE_KINDS.join(', ')}.`,
+    'Every item in "ingredients" MUST use an exact "id" from the list as "ingredientId" and a positive raw weight in grams ("rawGrams").',
+    'Never invent ingredient ids that are not listed below.',
+    'Available ingredients:',
+    ingredientLines,
+  ].join('\n');
+}
+
+export function buildIngredientMacrosPrompt(
+  input: IngredientMacrosRequest,
+): string {
+  return [
+    'Estimate standard raw nutrition values per 100 grams for the following food ingredient.',
+    languageInstruction(input.locale),
+    'Return kcal, protein (g), fat (g), and fiber (g) per 100 g.',
+    'All values must be >= 0, kcal <= 900, and protein + fat + fiber <= 100.',
+    `Ingredient: "${input.name}"`,
+  ].join('\n');
+}
