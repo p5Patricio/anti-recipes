@@ -1,1 +1,60 @@
 export { isValidUuidV7, newId } from './ids/uuid';
+
+export {
+  DAY_TYPES,
+  WEEKDAYS,
+  addIsoDays,
+  isoWeekday,
+  type DayType,
+  type IsoDateString,
+  type Weekday,
+} from './domain/nutrition/dayType';
+export {
+  KCAL_PER_GRAM_CARBS,
+  KCAL_PER_GRAM_FAT,
+  KCAL_PER_GRAM_PROTEIN,
+  ZERO_NUTRIENTS,
+  addNutrients,
+  createNutrients,
+  deriveCarbs,
+  kcalFromMacros,
+  nutrientsFromPer100g,
+  scaleNutrients,
+  sumNutrients,
+  type Nutrients,
+} from './domain/nutrition/nutrients';
+export {
+  checkMeal,
+  progress,
+  targetsFor,
+  weeklyAverageKcal,
+  type DailyTargets,
+  type DayProgress,
+  type DayProgressInput,
+  type MealCheck,
+  type TargetWarning,
+} from './domain/nutrition/nutritionEngine';
+export {
+  createNutritionPlan,
+  createWeekSchedule,
+  dayTypeFor,
+  derivedCarbsG,
+  exampleNutritionPlan,
+  exampleWeekSchedule,
+  targetsForDayType,
+  type DayTypeTargets,
+  type NutritionPlan,
+  type NutritionPlanInput,
+  type WeekSchedule,
+} from './domain/nutrition/nutritionPlan';
+export {
+  SINGLE_TARGET_TOLERANCE,
+  createRange,
+  rangeClamp,
+  rangeContains,
+  rangeMidpoint,
+  rangeStatus,
+  singleTargetStatus,
+  type Range,
+  type TargetStatus,
+} from './domain/nutrition/range';
