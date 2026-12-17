@@ -428,5 +428,22 @@
   "backupErrorRestoreMissingValue": "The backup could not be restored because a required value is missing.",
   "backupErrorRestoreUnexpected": "The backup could not be restored because of an unexpected error.",
   "backupErrorNotTextFile": "This file is not a text file.",
-  "backupErrorUnreadable": "The file could not be read."
+  "backupErrorUnreadable": "The file could not be read.",
+  "recipesSearchPlaceholder": "Search recipes",
+  "recipesLogAsMeal": "Log as meal",
+  "recipesPhotoSection": "Photo",
+  "recipesAddPhoto": "Add photo",
+  "recipesChangePhoto": "Change photo",
+  "recipesRemovePhoto": "Remove photo",
+  "recipesToolsTooltip": "Tools",
+  "recipesToolsTitle": "Tools",
+  "recipesNewToolTitle": "New tool",
+  "recipesEditToolTitle": "Edit tool",
+  "recipesNewToolTooltip": "New tool",
+  "recipesToolsEmpty": "No tools yet. Tap + to add one.",
+  "recipesSaveTool": "Save tool",
+  "recipesDeleteToolTitle": "Delete \"{{name}}\"?",
+  "recipesDeleteToolMessage": "The tool will be removed from your library and unlinked from recipes.",
+  "recipesToolNameTaken": "A tool with this name already exists",
+  "recipesBack": "Back"
 }

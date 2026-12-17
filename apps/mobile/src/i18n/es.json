@@ -428,5 +428,22 @@
   "backupErrorRestoreMissingValue": "No se pudo restaurar la copia de seguridad porque falta un valor obligatorio.",
   "backupErrorRestoreUnexpected": "No se pudo restaurar la copia de seguridad debido a un error inesperado.",
   "backupErrorNotTextFile": "Este archivo no es un archivo de texto.",
-  "backupErrorUnreadable": "No se pudo leer el archivo."
+  "backupErrorUnreadable": "No se pudo leer el archivo.",
+  "recipesSearchPlaceholder": "Buscar recetas",
+  "recipesLogAsMeal": "Registrar como comida",
+  "recipesPhotoSection": "Foto",
+  "recipesAddPhoto": "Agregar foto",
+  "recipesChangePhoto": "Cambiar foto",
+  "recipesRemovePhoto": "Quitar foto",
+  "recipesToolsTooltip": "Utensilios",
+  "recipesToolsTitle": "Utensilios",
+  "recipesNewToolTitle": "Nuevo utensilio",
+  "recipesEditToolTitle": "Editar utensilio",
+  "recipesNewToolTooltip": "Nuevo utensilio",
+  "recipesToolsEmpty": "Aún no hay utensilios. Toca + para agregar uno.",
+  "recipesSaveTool": "Guardar utensilio",
+  "recipesDeleteToolTitle": "¿Eliminar \"{{name}}\"?",
+  "recipesDeleteToolMessage": "El utensilio se quitará de tu biblioteca y se desvinculará de las recetas.",
+  "recipesToolNameTaken": "Ya existe un utensilio con este nombre",
+  "recipesBack": "Volver"
 }
