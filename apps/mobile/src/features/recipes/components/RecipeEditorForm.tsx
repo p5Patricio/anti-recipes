@@ -11,6 +11,7 @@ import {
   RECIPE_KINDS,
   newId,
   recipeNutrition,
+  type AiLocale,
   type RawIngredient,
   type RecipeKind,
 } from '@anti-recipes/shared';
@@ -27,14 +28,18 @@ import {
   type ToolRow,
 } from '../../../db';
 import { notifyDbChange, useDb, useDbVersion } from '../../../db/context';
+import { useCloudHealth } from '../../../cloud/context';
+import type { AiErrorCode } from '../../../cloud/api';
 import {
+  BottomSheetModal,
   Button,
   Chip,
   ConfirmModal,
   ErrorBanner,
+  NoticeBanner,
   TextField,
 } from '../../../components/ui';
-import { useT } from '../../../i18n';
+import { i18n, useT } from '../../../i18n';
 import { formatNumber, parseNumber, withAlpha } from '../../../lib/format';
 import { pickAndStoreImage } from '../../../lib/images';
 import { colors } from '../../../theme/colors';
@@ -97,16 +102,25 @@ export function RecipeEditorForm({
   const [toolIds, setToolIds] = useState<Set<string>>(
     () => new Set((initial?.tools ?? []).map((tool) => tool.id)),
   );
+  const [pendingAiToolNames, setPendingAiToolNames] = useState<string[]>([]);
 
   // Pickers & dialogs
   const [ingredientPickerOpen, setIngredientPickerOpen] = useState(false);
   const [addToolOpen, setAddToolOpen] = useState(false);
   const [newToolName, setNewToolName] = useState('');
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [aiPickerOpen, setAiPickerOpen] = useState(false);
+  const [aiSelectedIds, setAiSelectedIds] = useState<Set<string>>(
+    () => new Set(),
+  );
 
   // Validation & feedback
   const [submitted, setSubmitted] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [aiNotice, setAiNotice] = useState<string | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
+
+  const cloud = useCloudHealth();
 
   // Catalog lists for pickers refresh cleanly without touching form fields.
   const allIngredients = useMemo(
@@ -253,6 +267,106 @@ export function RecipeEditorForm({
     setSteps((prev) => prev.filter((_, i) => i !== index));
   };
 
+  const aiErrorMessage = (code: AiErrorCode): string => {
+    switch (code) {
+      case 'aiBadOutput':
+        return t('aiBadOutput');
+      case 'aiNotConfigured':
+        return t('aiNotConfigured');
+      case 'unauthorized':
+        return t('cloudErrorUnauthorized');
+      case 'unreachable':
+        return t('cloudErrorUnreachable');
+      default:
+        return t('cloudErrorServer');
+    }
+  };
+
+  const handleToggleAiIngredient = (id: string) => {
+    setAiSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const handleConfirmAiGenerate = async () => {
+    if (!cloud.api || !cloud.available || aiBusy) return;
+    const chosen = allIngredients.filter((ing) => aiSelectedIds.has(ing.id));
+    if (chosen.length === 0) return;
+
+    setAiPickerOpen(false);
+    setAiBusy(true);
+    setErrorBanner(null);
+    setAiNotice(null);
+    try {
+      const locale: AiLocale = i18n.language.startsWith('es') ? 'es' : 'en';
+      const result = await cloud.api.recipeFromIngredients({
+        locale,
+        ingredients: chosen.map((ing) => ({ id: ing.id, name: ing.name })),
+      });
+      if (!result.ok) {
+        setErrorBanner(aiErrorMessage(result.error));
+        return;
+      }
+
+      const draft = result.data;
+      const byId = new Map(allIngredients.map((i) => [i.id, i]));
+      const nextLines: LineState[] = [];
+      for (const item of draft.ingredients) {
+        const match = byId.get(item.ingredientId);
+        if (match) {
+          nextLines.push({
+            ingredient: match,
+            grams: formatNumber(item.rawGrams),
+          });
+        }
+      }
+
+      const matchedToolIds = new Set<string>();
+      const unmatchedToolNames: string[] = [];
+      for (const toolName of draft.toolNames) {
+        const match = allTools.find(
+          (tool) => tool.name.toLowerCase() === toolName.toLowerCase(),
+        );
+        if (match) {
+          matchedToolIds.add(match.id);
+        } else if (
+          !unmatchedToolNames.some(
+            (u) => u.toLowerCase() === toolName.toLowerCase(),
+          )
+        ) {
+          unmatchedToolNames.push(toolName);
+        }
+      }
+
+      // Open the draft unsaved in the editor for user review.
+      setName(draft.name);
+      setKind(draft.kind);
+      if (nextLines.length > 0) {
+        setLines(nextLines);
+      }
+      setSteps(
+        draft.steps.map((stepText) => ({
+          key: newId(),
+          technique: stepText,
+          tempC: '',
+          minutes: '',
+          toolId: null,
+        })),
+      );
+      setToolIds(matchedToolIds);
+      setPendingAiToolNames(unmatchedToolNames);
+      setAiNotice(t('aiReviewBeforeSaving'));
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
   const handleSave = () => {
     setSubmitted(true);
     setErrorBanner(null);
@@ -272,6 +386,17 @@ export function RecipeEditorForm({
     }
 
     try {
+      const resolvedToolIds = new Set(toolIds);
+      for (const pendingName of pendingAiToolNames) {
+        const trimmed = pendingName.trim();
+        if (trimmed.length === 0) continue;
+        const match = allTools.find(
+          (tool: ToolRow) => tool.name.toLowerCase() === trimmed.toLowerCase(),
+        );
+        const createdId = match ? match.id : addTool(db, trimmed);
+        resolvedToolIds.add(createdId);
+      }
+
       const trimmedNotes = notes.trim();
       const id = saveRecipe(db, {
         id: initial?.recipe.id,
@@ -294,7 +419,7 @@ export function RecipeEditorForm({
               : null,
           toolId: s.toolId,
         })),
-        toolIds: Array.from(toolIds),
+        toolIds: Array.from(resolvedToolIds),
       });
       notifyDbChange();
       onSaved(id);
@@ -329,6 +454,32 @@ export function RecipeEditorForm({
       {errorBanner ? (
         <ErrorBanner testID="recipe-error-banner" message={errorBanner} />
       ) : null}
+
+      <View style={styles.section}>
+        <Button
+          testID="ai-generate-recipe"
+          label={aiBusy ? t('aiGeneratingRecipe') : t('aiGenerateRecipe')}
+          variant="secondary"
+          disabled={!cloud.available || aiBusy || allIngredients.length === 0}
+          onPress={() => {
+            setAiSelectedIds(new Set());
+            setAiPickerOpen(true);
+          }}
+        />
+        {!cloud.checking && !cloud.available ? (
+          <NoticeBanner
+            testID="ai-unavailable-notice"
+            message={t('aiBackendUnreachableNotice')}
+          />
+        ) : null}
+        {aiNotice ? (
+          <NoticeBanner
+            testID="ai-review-notice"
+            message={aiNotice}
+            tone="success"
+          />
+        ) : null}
+      </View>
 
       <View style={styles.section}>
         <Text style={typography.subheading}>{t('recipesPhotoSection')}</Text>
@@ -451,6 +602,18 @@ export function RecipeEditorForm({
               onPress={() => handleToggleTool(tool.id)}
             />
           ))}
+          {pendingAiToolNames.map((pendingName) => (
+            <Chip
+              key={`pending-${pendingName}`}
+              label={pendingName}
+              selected
+              onPress={() =>
+                setPendingAiToolNames((prev) =>
+                  prev.filter((n) => n !== pendingName),
+                )
+              }
+            />
+          ))}
           <Chip
             testID="add-tool"
             label={`+ ${t('recipesAddTool')}`}
@@ -525,6 +688,35 @@ export function RecipeEditorForm({
         onSelect={handleAddIngredient}
         onClose={() => setIngredientPickerOpen(false)}
       />
+
+      <BottomSheetModal
+        visible={aiPickerOpen}
+        title={t('aiPickIngredientsTitle')}
+        closeLabel={t('recipesCancel')}
+        onClose={() => setAiPickerOpen(false)}
+      >
+        <View testID="ai-ingredient-picker" style={styles.section}>
+          <Text style={typography.caption}>{t('aiPickIngredientsHint')}</Text>
+          <View style={styles.chipsWrap}>
+            {allIngredients.map((ing) => (
+              <Chip
+                key={ing.id}
+                testID={`ai-pick-${ing.id}`}
+                label={ing.name}
+                selected={aiSelectedIds.has(ing.id)}
+                onPress={() => handleToggleAiIngredient(ing.id)}
+              />
+            ))}
+          </View>
+          <Button
+            testID="ai-confirm-generate"
+            label={t('aiGenerateConfirm')}
+            variant="primary"
+            disabled={aiSelectedIds.size === 0 || aiBusy}
+            onPress={() => void handleConfirmAiGenerate()}
+          />
+        </View>
+      </BottomSheetModal>
 
       <Modal
         visible={addToolOpen}

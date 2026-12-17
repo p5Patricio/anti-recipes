@@ -1,6 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
-import { kcalDeviatesFromMacros, kcalFromMacros } from '@anti-recipes/shared';
+import {
+  deriveCarbs,
+  kcalDeviatesFromMacros,
+  kcalFromMacros,
+  type AiLocale,
+} from '@anti-recipes/shared';
 import {
   deleteIngredient,
   isIngredientInUse,
@@ -9,6 +14,8 @@ import {
   type IngredientRow,
 } from '../../../db';
 import { notifyDbChange, useDb } from '../../../db/context';
+import { useCloudHealth } from '../../../cloud/context';
+import type { AiErrorCode } from '../../../cloud/api';
 import {
   Button,
   Chip,
@@ -17,7 +24,7 @@ import {
   NoticeBanner,
   TextField,
 } from '../../../components/ui';
-import { useT } from '../../../i18n';
+import { i18n, useT } from '../../../i18n';
 import { formatNumber, parseNumber } from '../../../lib/format';
 import { colors } from '../../../theme/colors';
 import { spacing, typography } from '../../../theme/theme';
@@ -70,7 +77,59 @@ export function IngredientForm({
 
   const [submitted, setSubmitted] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [aiNotice, setAiNotice] = useState<string | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+
+  const cloud = useCloudHealth();
+
+  const aiErrorMessage = (code: AiErrorCode): string => {
+    switch (code) {
+      case 'aiBadOutput':
+        return t('aiBadOutput');
+      case 'aiNotConfigured':
+        return t('aiNotConfigured');
+      case 'unauthorized':
+        return t('cloudErrorUnauthorized');
+      case 'unreachable':
+        return t('cloudErrorUnreachable');
+      default:
+        return t('cloudErrorServer');
+    }
+  };
+
+  const handleAiFillMacros = async () => {
+    if (!cloud.api || !cloud.available || aiBusy) return;
+    const trimmedName = name.trim();
+    if (trimmedName.length === 0) {
+      setErrorBanner(t('aiEnterNameFirst'));
+      return;
+    }
+    setAiBusy(true);
+    setErrorBanner(null);
+    setAiNotice(null);
+    try {
+      const locale: AiLocale = i18n.language.startsWith('es') ? 'es' : 'en';
+      const result = await cloud.api.ingredientMacros({
+        locale,
+        name: trimmedName,
+      });
+      if (!result.ok) {
+        setErrorBanner(aiErrorMessage(result.error));
+        return;
+      }
+      const { kcal: k, protein: p, fat: f, fiber: fi } = result.data;
+      const derivedCarbs = Math.max(0, deriveCarbs(k, p, f));
+      setKcal(formatNumber(k));
+      setProtein(formatNumber(p));
+      setFat(formatNumber(f));
+      setCarbs(formatNumber(derivedCarbs));
+      setFiber(formatNumber(fi));
+      setAiNotice(t('aiReviewBeforeSaving'));
+    } finally {
+      setAiBusy(false);
+    }
+  };
 
   const categories = useMemo(() => {
     const set = new Set<string>(INGREDIENT_CATEGORIES);
@@ -202,7 +261,30 @@ export function IngredientForm({
         </View>
       </View>
 
-      <Text style={typography.subheading}>{t('recipesPer100Raw')}</Text>
+      <View style={styles.section}>
+        <Text style={typography.subheading}>{t('recipesPer100Raw')}</Text>
+        <Button
+          testID="ai-fill-macros"
+          label={aiBusy ? t('aiFillingMacros') : t('aiFillMacros')}
+          variant="secondary"
+          compact
+          disabled={!cloud.available || aiBusy || name.trim().length === 0}
+          onPress={() => void handleAiFillMacros()}
+        />
+        {!cloud.checking && !cloud.available ? (
+          <NoticeBanner
+            testID="ai-unavailable-notice"
+            message={t('aiBackendUnreachableNotice')}
+          />
+        ) : null}
+        {aiNotice ? (
+          <NoticeBanner
+            testID="ai-review-notice"
+            message={aiNotice}
+            tone="success"
+          />
+        ) : null}
+      </View>
 
       <TextField
         testID="ingredient-kcal"

@@ -212,6 +212,9 @@ export interface TextFieldProps {
   readonly errorText?: string | null;
   readonly keyboardType?: KeyboardTypeOptions;
   readonly multiline?: boolean;
+  readonly secureTextEntry?: boolean;
+  readonly autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
+  readonly autoCorrect?: boolean;
   readonly testID?: string;
   readonly style?: StyleProp<ViewStyle>;
 }
@@ -226,6 +229,9 @@ export function TextField({
   errorText,
   keyboardType,
   multiline = false,
+  secureTextEntry = false,
+  autoCapitalize,
+  autoCorrect,
   testID,
   style,
 }: TextFieldProps) {
@@ -246,6 +252,9 @@ export function TextField({
           placeholderTextColor={colors.creamMuted}
           keyboardType={keyboardType}
           multiline={multiline}
+          secureTextEntry={secureTextEntry}
+          autoCapitalize={autoCapitalize}
+          autoCorrect={autoCorrect}
           style={[styles.input, multiline && styles.inputMultiline]}
         />
         {suffix ? <Text style={styles.suffix}>{suffix}</Text> : null}
