@@ -25,6 +25,8 @@ export default function RootLayout() {
             <Stack.Screen name="ingredients/edit" />
             <Stack.Screen name="tools/index" />
             <Stack.Screen name="tools/edit" />
+            <Stack.Screen name="compose" />
+            <Stack.Screen name="targets" />
           </Stack>
         </DatabaseProvider>
       </I18nextProvider>
