@@ -183,7 +183,12 @@ export {
   type ParseBackupError,
   type ParseBackupResult,
 } from './backup/backupV3';
-export { LegacyImportError, legacyToV3 } from './backup/legacyImport';
+export {
+  LegacyImportError,
+  legacyToV3,
+  type LegacyImportErrorCode,
+  type LegacyImportOptions,
+} from './backup/legacyImport';
 export {
   mergeRows,
   type MergeResult,

@@ -82,6 +82,51 @@ describe('backupV3 codec', () => {
     );
   });
 
+  it('returns unsupportedVersion when a legacy v1 or v2 backup has an unsupported schemaVersion', () => {
+    const v1Unsupported = { ...structuredClone(v1Fixture), schemaVersion: 4 };
+    expect(parseBackup(v1Unsupported, 1_760_000_000_000)).toEqual(
+      expect.objectContaining({ ok: false, error: 'unsupportedVersion' }),
+    );
+
+    const v2UnsupportedHigh = {
+      ...structuredClone(v2Fixture),
+      schemaVersion: 99,
+    };
+    expect(parseBackup(v2UnsupportedHigh, 1_760_000_000_000)).toEqual(
+      expect.objectContaining({ ok: false, error: 'unsupportedVersion' }),
+    );
+
+    const v2UnsupportedZero = {
+      ...structuredClone(v2Fixture),
+      schemaVersion: 0,
+    };
+    expect(parseBackup(v2UnsupportedZero, 1_760_000_000_000)).toEqual(
+      expect.objectContaining({ ok: false, error: 'unsupportedVersion' }),
+    );
+  });
+
+  it('passes timezone options through parseBackup for legacy backups', () => {
+    const utcPlus2 = structuredClone(v2Fixture);
+    utcPlus2.data.batch_sessions[0].cooked_on = '2026-10-04T22:00:00.000Z';
+    utcPlus2.data.batch_sessions[0].covers_from = '2026-10-04T22:00:00.000Z';
+    utcPlus2.data.batch_sessions[0].covers_to = '2026-10-06T22:00:00.000Z';
+    utcPlus2.data.meal_logs[0].date = '2026-10-04T22:00:00.000Z';
+    utcPlus2.data.hydration_logs[0].date = '2026-10-04T22:00:00.000Z';
+    utcPlus2.data.day_logs[0].date = '2026-10-04T22:00:00.000Z';
+
+    const result = parseBackup(utcPlus2, 1_760_000_000_000, {
+      timeZoneOffsetMinutes: () => 120,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.backup.tables.batchSessions[0].cookedOn).toBe('2026-10-05');
+    expect(result.backup.tables.batchSessions[0].coversFrom).toBe('2026-10-05');
+    expect(result.backup.tables.batchSessions[0].coversTo).toBe('2026-10-07');
+    expect(result.backup.tables.mealLogs[0].date).toBe('2026-10-05');
+    expect(result.backup.tables.hydrationLogs[0].date).toBe('2026-10-05');
+    expect(result.backup.tables.dayLogs[0].date).toBe('2026-10-05');
+  });
+
   it('returns invalidRow naming the table when a recipe has kcal: "abc"', () => {
     const broken = structuredClone(v3Fixture) as Record<string, unknown>;
     const tables = broken.tables as Record<string, Record<string, unknown>[]>;

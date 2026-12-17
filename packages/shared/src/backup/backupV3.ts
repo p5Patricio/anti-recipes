@@ -5,7 +5,11 @@ import {
   type EntityName,
   type EntityRow,
 } from '../schema/entities';
-import { LegacyImportError, legacyToV3 } from './legacyImport';
+import {
+  LegacyImportError,
+  legacyToV3,
+  type LegacyImportOptions,
+} from './legacyImport';
 
 export const BACKUP_FORMAT = 'anti-recipes-backup' as const;
 export const BACKUP_VERSION = 3 as const;
@@ -46,6 +50,7 @@ export function serializeBackup(backup: BackupV3): string {
 export function parseBackup(
   json: unknown,
   now: number = Date.now(),
+  options?: LegacyImportOptions,
 ): ParseBackupResult {
   let root: unknown = json;
   if (typeof json === 'string') {
@@ -93,13 +98,13 @@ export function parseBackup(
 
   if (version === 1 || version === 2) {
     try {
-      const backup = legacyToV3(record, now);
+      const backup = legacyToV3(record, now, options);
       return { ok: true, backup };
     } catch (err) {
       if (err instanceof LegacyImportError) {
         return {
           ok: false,
-          error: 'invalidRow',
+          error: err.code,
           detail: err.message,
         };
       }

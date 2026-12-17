@@ -7,14 +7,27 @@ import {
 } from '../schema/entities';
 import type { BackupTables, BackupV3 } from './backupV3';
 
+export type LegacyImportErrorCode = 'invalidRow' | 'unsupportedVersion';
+
 export class LegacyImportError extends Error {
   constructor(
     public readonly table: string,
     message: string,
+    public readonly code: LegacyImportErrorCode = 'invalidRow',
   ) {
     super(`${table}: ${message}`);
     this.name = 'LegacyImportError';
   }
+}
+
+export interface LegacyImportOptions {
+  /**
+   * Returns the timezone offset from UTC in minutes for [instant] (positive
+   * east of UTC, negative west of UTC, e.g. +120 for UTC+02:00, -180 for
+   * UTC-03:00). Defaults to the runtime's local offset
+   * (`-instant.getTimezoneOffset()`).
+   */
+  readonly timeZoneOffsetMinutes?: (instant: Date) => number;
 }
 
 interface LegacyTableSpec {
@@ -60,7 +73,15 @@ function isPlainObject(value: unknown): value is RawRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function toIsoDate(value: unknown, table: string, column: string): string {
+const defaultTimeZoneOffsetMinutes = (instant: Date): number =>
+  -instant.getTimezoneOffset();
+
+function toIsoDate(
+  value: unknown,
+  table: string,
+  column: string,
+  timeZoneOffsetMinutes: (instant: Date) => number,
+): string {
   if (typeof value !== 'string') {
     throw new LegacyImportError(table, `column "${column}" must be a date string`);
   }
@@ -74,7 +95,109 @@ function toIsoDate(value: unknown, table: string, column: string): string {
       `column "${column}" has invalid date "${value}"`,
     );
   }
-  return value.slice(0, 10);
+  const instant = new Date(parsed);
+  const offsetMinutes = timeZoneOffsetMinutes(instant);
+  const shifted = new Date(instant.getTime() + offsetMinutes * 60_000);
+  const year = String(shifted.getUTCFullYear()).padStart(4, '0');
+  const month = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(shifted.getUTCDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+interface LegacyIdMaps {
+  readonly ingredients: ReadonlyMap<number, string>;
+  readonly tools: ReadonlyMap<number, string>;
+  readonly recipes: ReadonlyMap<number, string>;
+  readonly batchSessions: ReadonlyMap<number, string>;
+  readonly batchItems: ReadonlyMap<number, string>;
+  readonly mealLogs: ReadonlyMap<number, string>;
+}
+
+function remapIntIdArray(
+  values: readonly unknown[],
+  map: ReadonlyMap<number, string>,
+): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of values) {
+    if (typeof item !== 'number' || !Number.isInteger(item)) continue;
+    const mapped = map.get(item);
+    if (mapped !== undefined && !seen.has(mapped)) {
+      seen.add(mapped);
+      out.push(mapped);
+    }
+  }
+  return out;
+}
+
+function remapAppSettingValue(
+  key: unknown,
+  value: unknown,
+  idMaps: LegacyIdMaps,
+): unknown {
+  if (typeof key !== 'string' || typeof value !== 'string') {
+    return value;
+  }
+
+  if (key === 'shopping_checked_ids') {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(value);
+    } catch {
+      return value;
+    }
+    if (!Array.isArray(parsed)) {
+      return value;
+    }
+    return JSON.stringify(remapIntIdArray(parsed, idMaps.ingredients));
+  }
+
+  if (key === 'active_plan_selection') {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(value);
+    } catch {
+      return value;
+    }
+    if (!isPlainObject(parsed)) {
+      return value;
+    }
+    const next: RawRecord = { ...parsed };
+    if ('recipeIds' in parsed && isPlainObject(parsed.recipeIds)) {
+      const remappedRecipes: Record<string, string> = {};
+      for (const [role, rawId] of Object.entries(parsed.recipeIds)) {
+        if (typeof rawId !== 'number' || !Number.isInteger(rawId)) continue;
+        const mapped = idMaps.recipes.get(rawId);
+        if (mapped !== undefined) {
+          remappedRecipes[role] = mapped;
+        }
+      }
+      next.recipeIds = remappedRecipes;
+    }
+    if ('fresh' in parsed && Array.isArray(parsed.fresh)) {
+      const remappedFresh: RawRecord[] = [];
+      for (const item of parsed.fresh) {
+        if (
+          !isPlainObject(item) ||
+          typeof item.ingredientId !== 'number' ||
+          !Number.isInteger(item.ingredientId)
+        ) {
+          continue;
+        }
+        const mapped = idMaps.ingredients.get(item.ingredientId);
+        if (mapped !== undefined) {
+          remappedFresh.push({ ...item, ingredientId: mapped });
+        }
+      }
+      next.fresh = remappedFresh;
+    }
+    if ('leftoverIds' in parsed && Array.isArray(parsed.leftoverIds)) {
+      next.leftoverIds = remapIntIdArray(parsed.leftoverIds, idMaps.batchItems);
+    }
+    return JSON.stringify(next);
+  }
+
+  return value;
 }
 
 function requireIntId(row: RawRecord, table: string, index: number): number {
@@ -163,7 +286,14 @@ function validateConvertedRows<E extends EntityName>(
  * all foreign keys are remapped, `updatedAt` is set to [now], `deletedAt` is
  * set to `null`, and `imagePath` on recipes and tools defaults to `null`.
  */
-export function legacyToV3(doc: unknown, now: number): BackupV3 {
+export function legacyToV3(
+  doc: unknown,
+  now: number,
+  options?: LegacyImportOptions,
+): BackupV3 {
+  const timeZoneOffsetMinutes =
+    options?.timeZoneOffsetMinutes ?? defaultTimeZoneOffsetMinutes;
+
   if (!isPlainObject(doc)) {
     throw new LegacyImportError('envelope', 'Expected backup object');
   }
@@ -182,6 +312,7 @@ export function legacyToV3(doc: unknown, now: number): BackupV3 {
     throw new LegacyImportError(
       'envelope',
       `Unsupported legacy schemaVersion ${String(schemaVersionRaw)}`,
+      'unsupportedVersion',
     );
   }
 
@@ -441,9 +572,24 @@ export function legacyToV3(doc: unknown, now: number): BackupV3 {
         idMaps.batchSessions.set(r.id as number, id);
         return {
           ...base(id),
-          cookedOn: toIsoDate(r.cooked_on, 'batch_sessions', 'cooked_on'),
-          coversFrom: toIsoDate(r.covers_from, 'batch_sessions', 'covers_from'),
-          coversTo: toIsoDate(r.covers_to, 'batch_sessions', 'covers_to'),
+          cookedOn: toIsoDate(
+            r.cooked_on,
+            'batch_sessions',
+            'cooked_on',
+            timeZoneOffsetMinutes,
+          ),
+          coversFrom: toIsoDate(
+            r.covers_from,
+            'batch_sessions',
+            'covers_from',
+            timeZoneOffsetMinutes,
+          ),
+          coversTo: toIsoDate(
+            r.covers_to,
+            'batch_sessions',
+            'covers_to',
+            timeZoneOffsetMinutes,
+          ),
         };
       },
     ),
@@ -487,7 +633,7 @@ export function legacyToV3(doc: unknown, now: number): BackupV3 {
       idMaps.mealLogs.set(r.id as number, id);
       return {
         ...base(id),
-        date: toIsoDate(r.date, 'meal_logs', 'date'),
+        date: toIsoDate(r.date, 'meal_logs', 'date', timeZoneOffsetMinutes),
         slot: r.slot,
         dayType: r.day_type,
       };
@@ -534,7 +680,12 @@ export function legacyToV3(doc: unknown, now: number): BackupV3 {
     sortByOldId(rawByLegacy.get('hydration_logs')!, 'hydration_logs').map(
       (r) => ({
         ...base(newId(now)),
-        date: toIsoDate(r.date, 'hydration_logs', 'date'),
+        date: toIsoDate(
+          r.date,
+          'hydration_logs',
+          'date',
+          timeZoneOffsetMinutes,
+        ),
         ml: r.ml,
         loggedAt: r.logged_at ?? exportedAt,
       }),
@@ -547,7 +698,7 @@ export function legacyToV3(doc: unknown, now: number): BackupV3 {
     'day_logs',
     rawByLegacy.get('day_logs')!.map((r) => ({
       ...base(newId(now)),
-      date: toIsoDate(r.date, 'day_logs', 'date'),
+      date: toIsoDate(r.date, 'day_logs', 'date', timeZoneOffsetMinutes),
       fruitPortions: r.fruit_portions ?? 0,
       vegPortions: r.veg_portions ?? 0,
     })),
@@ -560,7 +711,7 @@ export function legacyToV3(doc: unknown, now: number): BackupV3 {
     rawByLegacy.get('app_settings')!.map((r) => ({
       ...base(newId(now)),
       key: r.key,
-      value: r.value,
+      value: remapAppSettingValue(r.key, r.value, idMaps),
     })),
   );
 

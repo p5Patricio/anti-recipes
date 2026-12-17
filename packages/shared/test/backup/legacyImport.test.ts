@@ -103,7 +103,9 @@ describe('legacyImport', () => {
   });
 
   it('converts v2 fixture including day_logs and app_settings', () => {
-    const v3 = legacyToV3(v2Fixture, fixedNow);
+    const v3 = legacyToV3(v2Fixture, fixedNow, {
+      timeZoneOffsetMinutes: () => -180,
+    });
     expect(v3.tables.dayLogs).toHaveLength(1);
     expect(v3.tables.dayLogs[0].date).toBe('2026-10-05');
     expect(v3.tables.dayLogs[0].fruitPortions).toBe(2);
@@ -114,6 +116,186 @@ describe('legacyImport', () => {
     expect(v3.tables.appSettings[0].value).toBe('en');
 
     expect(parseBackup(v3).ok).toBe(true);
+  });
+
+  it('converts UTC-exported local midnights across timezones for every date column', () => {
+    const cases = [
+      {
+        label: 'UTC+02:00',
+        offsetMinutes: 120,
+        day5: '2026-10-04T22:00:00.000Z',
+        day7: '2026-10-06T22:00:00.000Z',
+      },
+      {
+        label: 'UTC-03:00',
+        offsetMinutes: -180,
+        day5: '2026-10-05T03:00:00.000Z',
+        day7: '2026-10-07T03:00:00.000Z',
+      },
+      {
+        label: 'UTC+00:00',
+        offsetMinutes: 0,
+        day5: '2026-10-05T00:00:00.000Z',
+        day7: '2026-10-07T00:00:00.000Z',
+      },
+    ];
+
+    for (const tc of cases) {
+      const doc = structuredClone(v2Fixture);
+      doc.data.batch_sessions[0].cooked_on = tc.day5;
+      doc.data.batch_sessions[0].covers_from = tc.day5;
+      doc.data.batch_sessions[0].covers_to = tc.day7;
+      doc.data.meal_logs[0].date = tc.day5;
+      doc.data.hydration_logs[0].date = tc.day5;
+      doc.data.day_logs[0].date = tc.day5;
+
+      const v3 = legacyToV3(doc, fixedNow, {
+        timeZoneOffsetMinutes: () => tc.offsetMinutes,
+      });
+
+      expect(v3.tables.batchSessions[0].cookedOn, tc.label).toBe('2026-10-05');
+      expect(v3.tables.batchSessions[0].coversFrom, tc.label).toBe(
+        '2026-10-05',
+      );
+      expect(v3.tables.batchSessions[0].coversTo, tc.label).toBe('2026-10-07');
+      expect(v3.tables.mealLogs[0].date, tc.label).toBe('2026-10-05');
+      expect(v3.tables.hydrationLogs[0].date, tc.label).toBe('2026-10-05');
+      expect(v3.tables.dayLogs[0].date, tc.label).toBe('2026-10-05');
+    }
+  });
+
+  it('defaults timezone offset to the runtime local offset', () => {
+    const localMidnight = new Date(2026, 9, 5, 0, 0, 0, 0);
+    const exportedUtc = localMidnight.toISOString();
+
+    const doc = structuredClone(v2Fixture);
+    doc.data.batch_sessions[0].cooked_on = exportedUtc;
+    doc.data.batch_sessions[0].covers_from = exportedUtc;
+    doc.data.batch_sessions[0].covers_to = exportedUtc;
+    doc.data.meal_logs[0].date = exportedUtc;
+    doc.data.hydration_logs[0].date = exportedUtc;
+    doc.data.day_logs[0].date = exportedUtc;
+
+    const v3 = legacyToV3(doc, fixedNow);
+    expect(v3.tables.batchSessions[0].cookedOn).toBe('2026-10-05');
+    expect(v3.tables.mealLogs[0].date).toBe('2026-10-05');
+    expect(v3.tables.hydrationLogs[0].date).toBe('2026-10-05');
+    expect(v3.tables.dayLogs[0].date).toBe('2026-10-05');
+  });
+
+  it('remaps embedded integer ids in app_settings and copies unknown keys verbatim', () => {
+    const doc = structuredClone(v2Fixture);
+    doc.data.ingredients.push({
+      id: 2,
+      name: 'White rice',
+      category: 'carb',
+      is_fruit: false,
+      is_vegetable: false,
+      serving_g: null,
+      kcal_100: 365,
+      protein_100: 7.1,
+      fat_100: 0.7,
+      carbs_100: 80,
+      fiber_100: 1.3,
+    });
+    doc.data.recipes.push({
+      id: 2,
+      name: 'Steamed rice',
+      kind: 'carbBase',
+      expected_yield_factor: 2.5,
+      notes: null,
+      created_at: '2026-10-01T09:30:00.000Z',
+    });
+
+    const planSelection = {
+      from: '2026-10-05T00:00:00.000',
+      dayCount: 3,
+      recipeIds: {
+        proteinBase: 1,
+        carbBase: 2,
+        sauce: 999, // unmapped -> dropped
+      },
+      sideGramsPerMeal: {
+        vegetable: 150,
+        sauce: 30,
+      },
+      fresh: [
+        { ingredientId: 1, gramsPerMeal: 80 },
+        { ingredientId: 999, gramsPerMeal: 50 }, // unmapped -> dropped
+      ],
+      leftoverIds: [1, 999], // 1 mapped, 999 dropped
+    };
+
+    doc.data.app_settings = [
+      { key: 'theme_mode', value: 'system' },
+      { key: 'shopping_checked_ids', value: '[1, 2, 999]' },
+      { key: 'active_plan_selection', value: JSON.stringify(planSelection) },
+    ];
+
+    const v3 = legacyToV3(doc, fixedNow, {
+      timeZoneOffsetMinutes: () => -180,
+    });
+
+    const chickenId = v3.tables.ingredients.find(
+      (i) => i.name === 'Chicken breast',
+    )!.id;
+    const riceId = v3.tables.ingredients.find(
+      (i) => i.name === 'White rice',
+    )!.id;
+    const chickenRecipeId = v3.tables.recipes.find(
+      (r) => r.name === 'Roast chicken',
+    )!.id;
+    const riceRecipeId = v3.tables.recipes.find(
+      (r) => r.name === 'Steamed rice',
+    )!.id;
+    const batchItemId = v3.tables.batchItems[0].id;
+
+    const settingByKey = new Map(
+      v3.tables.appSettings.map((s) => [s.key, s.value]),
+    );
+
+    // Unknown key copied verbatim
+    expect(settingByKey.get('theme_mode')).toBe('system');
+
+    // shopping_checked_ids remaps mapped ingredient ids and drops unmapped 999
+    expect(JSON.parse(settingByKey.get('shopping_checked_ids')!)).toEqual([
+      chickenId,
+      riceId,
+    ]);
+
+    // active_plan_selection remaps recipeIds, fresh.ingredientId, leftoverIds and drops unmapped
+    expect(JSON.parse(settingByKey.get('active_plan_selection')!)).toEqual({
+      from: '2026-10-05T00:00:00.000',
+      dayCount: 3,
+      recipeIds: {
+        proteinBase: chickenRecipeId,
+        carbBase: riceRecipeId,
+      },
+      sideGramsPerMeal: {
+        vegetable: 150,
+        sauce: 30,
+      },
+      fresh: [{ ingredientId: chickenId, gramsPerMeal: 80 }],
+      leftoverIds: [batchItemId],
+    });
+  });
+
+  it('drops unmapped ids in backup_fixtures shopping_checked_ids value "[1, 2]" when only id 1 exists', () => {
+    const doc = structuredClone(v2Fixture);
+    doc.data.app_settings = [
+      { key: 'theme_mode', value: 'system' },
+      { key: 'shopping_checked_ids', value: '[1, 2]' },
+    ];
+
+    const v3 = legacyToV3(doc, fixedNow, {
+      timeZoneOffsetMinutes: () => -180,
+    });
+
+    const chickenId = v3.tables.ingredients[0].id;
+    const checked = v3.tables.appSettings.find(
+      (s) => s.key === 'shopping_checked_ids',
+    )!;
+    expect(JSON.parse(checked.value)).toEqual([chickenId]);
   });
 
   it('rejects a legacy backup with a dangling foreign key as invalidRow', () => {
