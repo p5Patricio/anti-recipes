@@ -1,7 +1,30 @@
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
+import { loadConfig } from '../src/config';
 import { startTestMongo, type TestMongoContext } from './helpers/mongoMemory';
+
+describe('server config validation', () => {
+  it('throws when API_TOKEN is missing or empty', () => {
+    expect(() =>
+      loadConfig({ MONGODB_URI: 'mongodb://localhost:27017/test' }),
+    ).toThrow(/API_TOKEN/);
+
+    expect(() =>
+      loadConfig({
+        MONGODB_URI: 'mongodb://localhost:27017/test',
+        API_TOKEN: '',
+      }),
+    ).toThrow(/API_TOKEN/);
+
+    expect(() =>
+      loadConfig({
+        MONGODB_URI: 'mongodb://localhost:27017/test',
+        API_TOKEN: '   ',
+      }),
+    ).toThrow(/API_TOKEN/);
+  });
+});
 
 describe('server auth and health', () => {
   const token = 'test-secret-token-123';
@@ -35,16 +58,31 @@ describe('server auth and health', () => {
     const exportRes = await app.inject({ method: 'GET', url: '/export' });
     expect(exportRes.statusCode).toBe(401);
     expect(exportRes.json()).toEqual({ error: 'unauthorized' });
+
+    const aiMacrosRes = await app.inject({
+      method: 'POST',
+      url: '/ai/ingredient-macros',
+      payload: { locale: 'en', name: 'Chicken breast' },
+    });
+    expect(aiMacrosRes.statusCode).toBe(401);
+    expect(aiMacrosRes.json()).toEqual({ error: 'unauthorized' });
   });
 
-  it('rejects requests with a wrong or malformed Bearer token with 401', async () => {
-    const wrongRes = await app.inject({
-      method: 'GET',
-      url: '/health',
-      headers: { authorization: 'Bearer wrong-token' },
-    });
-    expect(wrongRes.statusCode).toBe(401);
-    expect(wrongRes.json()).toEqual({ error: 'unauthorized' });
+  it('rejects requests with wrong, shorter, longer or malformed Bearer tokens with 401', async () => {
+    const wrongTokens = [
+      'wrong-token',
+      'a',
+      `${token}-extra-suffix-that-makes-it-longer`,
+    ];
+    for (const candidate of wrongTokens) {
+      const res = await app.inject({
+        method: 'GET',
+        url: '/health',
+        headers: { authorization: `Bearer ${candidate}` },
+      });
+      expect(res.statusCode).toBe(401);
+      expect(res.json()).toEqual({ error: 'unauthorized' });
+    }
 
     const badSchemeRes = await app.inject({
       method: 'GET',

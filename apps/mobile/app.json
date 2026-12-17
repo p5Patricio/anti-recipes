@@ -32,7 +32,8 @@
             "usesCleartextTraffic": true
           }
         }
-      ]
+      ],
+      "./plugins/withWindowsLongPathBuild"
     ],
     "experiments": {
       "typedRoutes": true,

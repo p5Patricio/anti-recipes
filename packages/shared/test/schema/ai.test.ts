@@ -24,6 +24,21 @@ describe('AI schemas', () => {
     expect(
       recipeDraftSchema.safeParse({ ...valid, kind: 'dessert' }).success,
     ).toBe(false);
+    expect(
+      recipeDraftSchema.safeParse({ ...valid, servings: 1 }).success,
+    ).toBe(true);
+    expect(
+      recipeDraftSchema.safeParse({ ...valid, servings: 0 }).success,
+    ).toBe(false);
+    expect(
+      recipeDraftSchema.safeParse({ ...valid, servings: -2 }).success,
+    ).toBe(false);
+    expect(
+      recipeDraftSchema.safeParse({ ...valid, servings: 1.5 }).success,
+    ).toBe(false);
+    expect(
+      recipeDraftSchema.safeParse({ ...valid, servings: 0.5 }).success,
+    ).toBe(false);
   });
 
   it('validates IngredientMacros bounds per 100 g', () => {

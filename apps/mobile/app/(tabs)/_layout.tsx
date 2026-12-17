@@ -1,5 +1,6 @@
 import React from 'react';
-import { StyleSheet, Text, type ColorValue } from 'react-native';
+import type { ColorValue } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import { useT } from '../../src/i18n';
 import { colors } from '../../src/theme/colors';
@@ -14,20 +15,29 @@ export const TAB_ORDER = [
 
 export type TabName = (typeof TAB_ORDER)[number];
 
-const TAB_GLYPHS: Record<TabName, string> = {
-  recipes: 'R',
-  today: 'T',
-  pantry: 'P',
-  plan: 'B',
-  settings: 'S',
+export type TabIconName = React.ComponentProps<
+  typeof MaterialCommunityIcons
+>['name'];
+
+export const TAB_ICONS: Readonly<Record<TabName, TabIconName>> = {
+  recipes: 'book-open-variant',
+  today: 'calendar-today',
+  pantry: 'fridge-outline',
+  plan: 'clipboard-list-outline',
+  settings: 'cog-outline',
 };
 
-function TabBadge({ tab, color }: { readonly tab: TabName; readonly color: ColorValue }) {
-  return (
-    <Text style={[styles.badge, { color, borderColor: color }]}>
-      {TAB_GLYPHS[tab]}
-    </Text>
-  );
+function TabIcon({
+  tab,
+  color,
+  size,
+}: {
+  readonly tab: TabName;
+  readonly color: ColorValue;
+  readonly size: number;
+}) {
+  const tint = typeof color === 'string' ? color : colors.cream;
+  return <MaterialCommunityIcons name={TAB_ICONS[tab]} size={size} color={tint} />;
 }
 
 export default function TabsLayout() {
@@ -50,50 +60,47 @@ export default function TabsLayout() {
         name="recipes"
         options={{
           title: t('shellTabRecipes'),
-          tabBarIcon: ({ color }) => <TabBadge tab="recipes" color={color} />,
+          tabBarIcon: ({ color, size }) => (
+            <TabIcon tab="recipes" color={color} size={size} />
+          ),
         }}
       />
       <Tabs.Screen
         name="today"
         options={{
           title: t('shellTabToday'),
-          tabBarIcon: ({ color }) => <TabBadge tab="today" color={color} />,
+          tabBarIcon: ({ color, size }) => (
+            <TabIcon tab="today" color={color} size={size} />
+          ),
         }}
       />
       <Tabs.Screen
         name="pantry"
         options={{
           title: t('shellTabPantry'),
-          tabBarIcon: ({ color }) => <TabBadge tab="pantry" color={color} />,
+          tabBarIcon: ({ color, size }) => (
+            <TabIcon tab="pantry" color={color} size={size} />
+          ),
         }}
       />
       <Tabs.Screen
         name="plan"
         options={{
           title: t('shellTabPlan'),
-          tabBarIcon: ({ color }) => <TabBadge tab="plan" color={color} />,
+          tabBarIcon: ({ color, size }) => (
+            <TabIcon tab="plan" color={color} size={size} />
+          ),
         }}
       />
       <Tabs.Screen
         name="settings"
         options={{
           title: t('shellTabSettings'),
-          tabBarIcon: ({ color }) => <TabBadge tab="settings" color={color} />,
+          tabBarIcon: ({ color, size }) => (
+            <TabIcon tab="settings" color={color} size={size} />
+          ),
         }}
       />
     </Tabs>
   );
 }
-
-const styles = StyleSheet.create({
-  badge: {
-    width: 22,
-    height: 22,
-    lineHeight: 20,
-    textAlign: 'center',
-    fontSize: 12,
-    fontWeight: '700',
-    borderWidth: 1.5,
-    borderRadius: 6,
-  },
-});

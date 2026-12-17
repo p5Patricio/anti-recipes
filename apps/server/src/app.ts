@@ -1,4 +1,4 @@
-import { timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { Db } from 'mongodb';
 import type { GeminiClient } from './ai/geminiClient';
@@ -15,6 +15,10 @@ export interface AppDeps {
   readonly gemini?: GeminiClient | null;
 }
 
+function sha256(value: string): Buffer {
+  return createHash('sha256').update(value, 'utf8').digest();
+}
+
 function isAuthorized(
   headerValue: string | undefined,
   expectedToken: string,
@@ -24,10 +28,7 @@ function isAuthorized(
   if (!headerValue.startsWith(prefix)) return false;
 
   const provided = headerValue.slice(prefix.length);
-  const a = Buffer.from(provided, 'utf8');
-  const b = Buffer.from(expectedToken, 'utf8');
-  if (a.length !== b.length) return false;
-  return timingSafeEqual(a, b);
+  return timingSafeEqual(sha256(provided), sha256(expectedToken));
 }
 
 export function buildApp(deps: AppDeps): FastifyInstance {

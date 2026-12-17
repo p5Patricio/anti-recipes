@@ -186,6 +186,27 @@ describe('AI endpoints', () => {
       expect(res.json()).toEqual({ error: 'unauthorized' });
       await app.close();
     });
+
+    it('returns 502 badModelOutput when servings is not an integer >= 1', async () => {
+      for (const badServings of [0, -1, 0.5, 2.5]) {
+        const app = buildApp({
+          db: stubDb,
+          token,
+          gemini: makeFakeGemini({ ...validDraft, servings: badServings }),
+        });
+
+        const res = await app.inject({
+          method: 'POST',
+          url: '/ai/recipe-from-ingredients',
+          headers: authHeaders,
+          payload: validRequest,
+        });
+
+        expect(res.statusCode).toBe(502);
+        expect(res.json()).toEqual({ error: 'badModelOutput' });
+        await app.close();
+      }
+    });
   });
 
   describe('POST /ai/ingredient-macros', () => {

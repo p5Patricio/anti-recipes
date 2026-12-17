@@ -17,7 +17,7 @@ export const recipeDraftSchema = z
   .object({
     name: z.string().trim().min(1),
     kind: recipeKindSchema,
-    servings: z.number().finite().positive(),
+    servings: z.number().int().min(1),
     ingredients: z.array(recipeDraftIngredientSchema).min(1),
     steps: z.array(z.string().trim().min(1)).min(1),
     toolNames: z.array(z.string().trim().min(1)),

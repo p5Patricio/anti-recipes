@@ -11,7 +11,7 @@ export const RECIPE_DRAFT_JSON_SCHEMA = {
   properties: {
     name: { type: 'string', minLength: 1 },
     kind: { type: 'string', enum: [...RECIPE_KINDS] },
-    servings: { type: 'number', minimum: 1 },
+    servings: { type: 'integer', minimum: 1 },
     ingredients: {
       type: 'array',
       minItems: 1,

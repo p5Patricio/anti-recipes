@@ -5,6 +5,7 @@
   "dependencies": {
     "@anti-recipes/shared": "*",
     "@expo/ui": "~58.2.0",
+    "@expo/vector-icons": "^15.1.1",
     "drizzle-orm": "^0.45.4",
     "expo": "~58.1.4",
     "expo-build-properties": "~58.0.12",
