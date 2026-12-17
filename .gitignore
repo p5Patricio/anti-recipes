@@ -55,3 +55,10 @@ exports/
 
 # Local agent tooling
 .atl/
+
+# Node / TypeScript / Expo
+node_modules/
+.env
+.expo/
+dist/
+
