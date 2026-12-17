@@ -1,0 +1,244 @@
+{
+  "format": "anti-recipes-backup",
+  "version": 3,
+  "exportedAt": "2026-10-06T12:00:00.000Z",
+  "tables": {
+    "userProfiles": [
+      {
+        "id": "0199b8d0-0000-7000-8000-000000000001",
+        "updatedAt": 1760000000000,
+        "deletedAt": null,
+        "bodyWeightKg": null,
+        "proteinGPerDay": 160,
+        "fatGPerDay": 70,
+        "mealsPerDay": 3,
+        "proteinPerMealMin": 50,
+        "proteinPerMealMax": 55
+      }
+    ],
+    "dayTypeTargets": [
+      {
+        "id": "0199b8d0-0000-7000-8000-000000000002",
+        "updatedAt": 1760000000000,
+        "deletedAt": null,
+        "dayType": "training",
+        "kcalMin": 2400,
+        "kcalMax": 2500,
+        "carbsMin": 270,
+        "carbsMax": 305,
+        "fiberMin": 30,
+        "fiberMax": 35,
+        "waterMlMin": 3500,
+        "waterMlMax": 4250,
+        "fruitMin": 1,
+        "fruitMax": 3,
+        "vegMin": 2,
+        "vegMax": 3
+      },
+      {
+        "id": "0199b8d0-0000-7000-8000-000000000003",
+        "updatedAt": 1760000000000,
+        "deletedAt": null,
+        "dayType": "rest",
+        "kcalMin": 2230,
+        "kcalMax": 2320,
+        "carbsMin": 245,
+        "carbsMax": 305,
+        "fiberMin": 30,
+        "fiberMax": 35,
+        "waterMlMin": 3000,
+        "waterMlMax": 3500,
+        "fruitMin": 1,
+        "fruitMax": 3,
+        "vegMin": 2,
+        "vegMax": 3
+      }
+    ],
+    "weekSchedule": [
+      { "id": "0199b8d0-0000-7000-8000-000000000004", "updatedAt": 1760000000000, "deletedAt": null, "weekday": 1, "dayType": "training" },
+      { "id": "0199b8d0-0000-7000-8000-000000000005", "updatedAt": 1760000000000, "deletedAt": null, "weekday": 2, "dayType": "training" },
+      { "id": "0199b8d0-0000-7000-8000-000000000006", "updatedAt": 1760000000000, "deletedAt": null, "weekday": 3, "dayType": "rest" },
+      { "id": "0199b8d0-0000-7000-8000-000000000007", "updatedAt": 1760000000000, "deletedAt": null, "weekday": 4, "dayType": "training" },
+      { "id": "0199b8d0-0000-7000-8000-000000000008", "updatedAt": 1760000000000, "deletedAt": null, "weekday": 5, "dayType": "training" },
+      { "id": "0199b8d0-0000-7000-8000-000000000009", "updatedAt": 1760000000000, "deletedAt": null, "weekday": 6, "dayType": "rest" },
+      { "id": "0199b8d0-0000-7000-8000-00000000000a", "updatedAt": 1760000000000, "deletedAt": null, "weekday": 7, "dayType": "rest" }
+    ],
+    "ingredients": [
+      {
+        "id": "0199b8d0-0000-7000-8000-000000000010",
+        "updatedAt": 1760000000000,
+        "deletedAt": null,
+        "name": "Chicken breast",
+        "category": "protein",
+        "isFruit": false,
+        "isVegetable": false,
+        "servingG": null,
+        "kcal100": 120,
+        "protein100": 22.5,
+        "fat100": 2.6,
+        "carbs100": 0,
+        "fiber100": 0
+      },
+      {
+        "id": "0199b8d0-0000-7000-8000-000000000011",
+        "updatedAt": 1760000000000,
+        "deletedAt": null,
+        "name": "White rice",
+        "category": "carb",
+        "isFruit": false,
+        "isVegetable": false,
+        "servingG": null,
+        "kcal100": 365,
+        "protein100": 7.1,
+        "fat100": 0.7,
+        "carbs100": 80,
+        "fiber100": 1.3
+      }
+    ],
+    "tools": [
+      {
+        "id": "0199b8d0-0000-7000-8000-000000000020",
+        "updatedAt": 1760000000000,
+        "deletedAt": null,
+        "name": "Oven",
+        "imagePath": "images/oven.jpg"
+      }
+    ],
+    "recipes": [
+      {
+        "id": "0199b8d0-0000-7000-8000-000000000030",
+        "updatedAt": 1760000000000,
+        "deletedAt": null,
+        "name": "Roast chicken",
+        "kind": "proteinBase",
+        "expectedYieldFactor": 0.75,
+        "notes": "Rest 5 minutes before slicing.",
+        "imagePath": "images/roast-chicken.jpg",
+        "createdAt": "2026-10-01T09:00:00.000Z"
+      },
+      {
+        "id": "0199b8d0-0000-7000-8000-000000000031",
+        "updatedAt": 1760000005000,
+        "deletedAt": 1760000005000,
+        "name": "Old sauce",
+        "kind": "sauce",
+        "expectedYieldFactor": 1,
+        "notes": null,
+        "imagePath": null,
+        "createdAt": "2026-10-01T10:00:00.000Z"
+      }
+    ],
+    "recipeIngredients": [
+      {
+        "id": "0199b8d0-0000-7000-8000-000000000040",
+        "updatedAt": 1760000000000,
+        "deletedAt": null,
+        "recipeId": "0199b8d0-0000-7000-8000-000000000030",
+        "ingredientId": "0199b8d0-0000-7000-8000-000000000010",
+        "rawG": 800
+      }
+    ],
+    "recipeSteps": [
+      {
+        "id": "0199b8d0-0000-7000-8000-000000000050",
+        "updatedAt": 1760000000000,
+        "deletedAt": null,
+        "recipeId": "0199b8d0-0000-7000-8000-000000000030",
+        "position": 1,
+        "technique": "Roast",
+        "tempC": 200,
+        "minutes": 35,
+        "toolId": "0199b8d0-0000-7000-8000-000000000020"
+      }
+    ],
+    "recipeTools": [
+      {
+        "id": "0199b8d0-0000-7000-8000-000000000060",
+        "updatedAt": 1760000000000,
+        "deletedAt": null,
+        "recipeId": "0199b8d0-0000-7000-8000-000000000030",
+        "toolId": "0199b8d0-0000-7000-8000-000000000020"
+      }
+    ],
+    "batchSessions": [
+      {
+        "id": "0199b8d0-0000-7000-8000-000000000070",
+        "updatedAt": 1760000000000,
+        "deletedAt": null,
+        "cookedOn": "2026-10-05",
+        "coversFrom": "2026-10-05",
+        "coversTo": "2026-10-07"
+      }
+    ],
+    "batchItems": [
+      {
+        "id": "0199b8d0-0000-7000-8000-000000000080",
+        "updatedAt": 1760000000000,
+        "deletedAt": null,
+        "batchSessionId": "0199b8d0-0000-7000-8000-000000000070",
+        "recipeId": "0199b8d0-0000-7000-8000-000000000030",
+        "rawTotalG": 1600,
+        "cookedTotalG": 1200
+      }
+    ],
+    "mealLogs": [
+      {
+        "id": "0199b8d0-0000-7000-8000-000000000090",
+        "updatedAt": 1760000000000,
+        "deletedAt": null,
+        "date": "2026-10-05",
+        "slot": 1,
+        "dayType": "training"
+      }
+    ],
+    "mealComponents": [
+      {
+        "id": "0199b8d0-0000-7000-8000-0000000000a0",
+        "updatedAt": 1760000000000,
+        "deletedAt": null,
+        "mealLogId": "0199b8d0-0000-7000-8000-000000000090",
+        "batchItemId": "0199b8d0-0000-7000-8000-000000000080",
+        "ingredientId": null,
+        "grams": 180
+      },
+      {
+        "id": "0199b8d0-0000-7000-8000-0000000000a1",
+        "updatedAt": 1760000000000,
+        "deletedAt": null,
+        "mealLogId": "0199b8d0-0000-7000-8000-000000000090",
+        "batchItemId": null,
+        "ingredientId": "0199b8d0-0000-7000-8000-000000000011",
+        "grams": 100
+      }
+    ],
+    "hydrationLogs": [
+      {
+        "id": "0199b8d0-0000-7000-8000-0000000000b0",
+        "updatedAt": 1760000000000,
+        "deletedAt": null,
+        "date": "2026-10-05",
+        "ml": 500,
+        "loggedAt": "2026-10-05T11:15:00.000Z"
+      }
+    ],
+    "dayLogs": [
+      {
+        "id": "0199b8d0-0000-7000-8000-0000000000c0",
+        "updatedAt": 1760000000000,
+        "deletedAt": null,
+        "date": "2026-10-05",
+        "fruitPortions": 2,
+        "vegPortions": 3
+      }
+    ],
+    "appSettings": [
+      {
+        "id": "0199b8d0-0000-7000-8000-0000000000d0",
+        "updatedAt": 1760000000000,
+        "deletedAt": null,
+        "key": "locale_override",
+        "value": "en"
+      }
+    ]
+  }
+}

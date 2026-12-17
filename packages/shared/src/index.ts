@@ -144,3 +144,48 @@ export {
   type ShoppingItem,
   type ShoppingList,
 } from './domain/planner/shoppingList';
+
+export {
+  ENTITY_NAMES,
+  ENTITY_SCHEMAS,
+  appSettingSchema,
+  batchItemSchema,
+  batchSessionSchema,
+  dayLogSchema,
+  dayTypeSchema,
+  dayTypeTargetSchema,
+  hydrationLogSchema,
+  ingredientSchema,
+  isoDateSchema,
+  isoTimestampSchema,
+  mealComponentSchema,
+  mealLogSchema,
+  recipeIngredientSchema,
+  recipeKindSchema,
+  recipeSchema,
+  recipeStepSchema,
+  recipeToolSchema,
+  toolSchema,
+  userProfileSchema,
+  uuidV7Schema,
+  weekScheduleSchema,
+  type EntityName,
+  type EntityRow,
+  type EntityRowMap,
+} from './schema/entities';
+export {
+  BACKUP_FORMAT,
+  BACKUP_VERSION,
+  parseBackup,
+  serializeBackup,
+  type BackupTables,
+  type BackupV3,
+  type ParseBackupError,
+  type ParseBackupResult,
+} from './backup/backupV3';
+export { LegacyImportError, legacyToV3 } from './backup/legacyImport';
+export {
+  mergeRows,
+  type MergeResult,
+  type VersionedRow,
+} from './backup/merge';
