@@ -81,3 +81,66 @@ export {
   type RawIngredient,
   type YieldCalculation,
 } from './domain/recipes/yieldCalculator';
+
+export {
+  MEAL_SLOTS,
+  summarizeDay,
+  type DaySummary,
+  type LoggedMealInput,
+  type MealSlotSummary,
+  type MetricProgress,
+  type SummarizeDayInput,
+} from './domain/mealLog/daySummary';
+export {
+  dayTotalsExcludingSlot,
+  mealTotals,
+  proteinOutsideRangeG,
+  type LoggedMealSlot,
+  type MealLineInput,
+} from './domain/mealLog/mealTotals';
+export {
+  suggestGramsForProtein,
+  type ProteinSuggestionInput,
+} from './domain/mealLog/proteinSuggestion';
+export {
+  recipeForRole,
+  type BatchPlan,
+  type DayNeed,
+  type PlannedFresh,
+  type PlannedLine,
+  type PlannedRecipe,
+} from './domain/planner/batchPlan';
+export {
+  RAW_ROUNDING_STEP_G,
+  planBatch,
+  roundUpToStep,
+} from './domain/planner/batchPlanner';
+export {
+  MAX_PLAN_DAYS,
+  PLAN_ROLES,
+  batchPlanInputFromDay,
+  componentForRole,
+  consecutiveDays,
+  createBatchPlanInput,
+  createFreshAddition,
+  createPlanComponent,
+  createPlanRecipe,
+  isBaseRole,
+  leftoverNutrients,
+  type BatchPlanFromDayOptions,
+  type BatchPlanInput,
+  type BatchPlanInputParams,
+  type FreshAddition,
+  type PantryLeftover,
+  type PlanComponent,
+  type PlanComponentInput,
+  type PlanIngredientLine,
+  type PlanRecipe,
+  type PlanRecipeInput,
+  type PlanRole,
+} from './domain/planner/planInputs';
+export {
+  buildShoppingList,
+  type ShoppingItem,
+  type ShoppingList,
+} from './domain/planner/shoppingList';
