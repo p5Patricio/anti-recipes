@@ -58,3 +58,26 @@ export {
   type Range,
   type TargetStatus,
 } from './domain/nutrition/range';
+
+export {
+  YIELD_DEVIATION_THRESHOLD,
+  measuredYieldFactor,
+  yieldDeviates,
+  yieldDeviation,
+} from './domain/inventory/yieldDeviation';
+export {
+  ENERGY_TOLERANCE,
+  kcalDeviatesFromMacros,
+  type EnergyCheckInput,
+} from './domain/recipes/energyCheck';
+export { RECIPE_KINDS, type RecipeKind } from './domain/recipes/recipeKind';
+export {
+  recipeNutrition,
+  type RecipeNutritionResult,
+} from './domain/recipes/recipeNutrition';
+export {
+  calculateYield,
+  nutrientsForCookedPortion,
+  type RawIngredient,
+  type YieldCalculation,
+} from './domain/recipes/yieldCalculator';
