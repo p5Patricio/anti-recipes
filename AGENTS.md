@@ -8,7 +8,7 @@ A local-first **React Native (Expo, Android)** recipe book and modular batch-coo
 
 ## Status in one paragraph
 
-The React Native rewrite replaced the Flutter/Dart app entirely (`packages/shared`, `apps/mobile`, `apps/server`). All 14 rewrite tasks are implemented on `feat/react-native-rewrite`: pure TypeScript domain math, UUIDv7 IDs, Zod schemas, Backup v3 codec with legacy Flutter v1/v2 import, Fastify backend with Bearer auth, sync push, full export and Gemini endpoints, Expo Router 5-tab app (Recipes, Today, Pantry, Plan, Settings), SQLite/Drizzle storage with transactional outbox, English/Spanish i18next localization, dark-first duck branding, and Node 22 GitHub Actions CI. **268 tests pass** (144 shared, 21 server, 103 mobile) and `npm run typecheck` is clean across all workspaces. Details: [docs/current-status.md](docs/current-status.md).
+The React Native rewrite replaced the Flutter/Dart app entirely (`packages/shared`, `apps/mobile`, `apps/server`). All 14 rewrite tasks are implemented: pure TypeScript domain math, UUIDv7 IDs, Zod schemas, Backup v3 codec with legacy Flutter v1/v2 import, Fastify backend with Bearer auth, sync push, full export and Gemini endpoints, Expo Router 5-tab app (Recipes, Today, Pantry, Plan, Settings), SQLite/Drizzle storage with transactional outbox, English/Spanish i18next localization, dark-first duck branding, and Node 22 GitHub Actions CI. **268 tests pass** (144 shared, 21 server, 103 mobile) and `npm run typecheck` is clean across all workspaces. Details: [docs/current-status.md](docs/current-status.md).
 
 ## Document map
 
