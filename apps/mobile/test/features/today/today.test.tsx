@@ -170,7 +170,7 @@ describe('Today dashboard screen', () => {
     expect(
       StyleSheet.flatten(screen.getByTestId('slot-protein-2').props.style)
         .borderColor,
-    ).toBe(colors.statusAbove);
+    ).toBe(colors.statusBelow);
     expect(
       StyleSheet.flatten(screen.getByTestId('slot-protein-3').props.style)
         .borderColor,

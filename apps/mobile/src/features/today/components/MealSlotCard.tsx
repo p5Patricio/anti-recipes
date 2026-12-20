@@ -5,7 +5,7 @@ import type { MealView } from '../../../db';
 import { Button, Card, StatusPill } from '../../../components/ui';
 import { useT } from '../../../i18n';
 import { formatNumber } from '../../../lib/format';
-import { colors } from '../../../theme/colors';
+import { colors, statusColor } from '../../../theme/colors';
 import { spacing, typography } from '../../../theme/theme';
 
 export interface MealSlotCardProps {
@@ -91,9 +91,7 @@ export function MealSlotCard({
             testID={`slot-protein-${slot.slot}`}
             label={proteinText()}
             color={
-              slot.proteinStatus === 'within'
-                ? colors.statusWithin
-                : colors.statusAbove
+              slot.proteinStatus ? statusColor(slot.proteinStatus) : colors.kraft
             }
           />
           <Text

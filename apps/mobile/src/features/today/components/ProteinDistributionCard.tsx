@@ -4,7 +4,7 @@ import type { MealSlotSummary, Range } from '@anti-recipes/shared';
 import { Card } from '../../../components/ui';
 import { useT } from '../../../i18n';
 import { formatNumber, withAlpha } from '../../../lib/format';
-import { colors } from '../../../theme/colors';
+import { colors, statusColor } from '../../../theme/colors';
 import { radius, spacing, typography } from '../../../theme/theme';
 
 export function ProteinDistributionCard({
@@ -37,9 +37,9 @@ export function ProteinDistributionCard({
       {slots.map((s) => {
         const barColor = s.isEmpty
           ? colors.kraft
-          : s.proteinStatus === 'within'
-            ? colors.statusWithin
-            : colors.statusAbove;
+          : s.proteinStatus
+            ? statusColor(s.proteinStatus)
+            : colors.kraft;
         const pct = Math.min(100, Math.max(0, (s.proteinG / scaleMax) * 100));
 
         return (

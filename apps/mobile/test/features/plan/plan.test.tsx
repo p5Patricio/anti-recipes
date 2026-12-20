@@ -160,7 +160,7 @@ describe('Batch planner and shopping list', () => {
     expect(
       StyleSheet.flatten(screen.getByTestId('residual-carbs').props.style)
         .borderColor,
-    ).toBe(colors.statusAbove);
+    ).toBe(colors.statusBelow);
 
     // Add carb base -> both within target
     await pickRecipe('carbBase', rice);

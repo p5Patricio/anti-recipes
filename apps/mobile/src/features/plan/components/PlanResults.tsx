@@ -12,7 +12,7 @@ import { i18n, useT } from '../../../i18n';
 import { formatGrams, formatIsoDate } from '../../../lib/format';
 import { macroLineText } from '../../recipes/labels';
 import { DayTypeBadge } from '../../today/components/DayHeader';
-import { colors } from '../../../theme/colors';
+import { colors, statusColor } from '../../../theme/colors';
 import { spacing, typography } from '../../../theme/theme';
 import { planRoleLabel } from './RolePickerCard';
 
@@ -146,7 +146,7 @@ export function PlanTotalsCard({ plan }: { readonly plan: BatchPlan }) {
       <StatusPill
         testID={testID}
         label={label}
-        color={status === 'within' ? colors.statusWithin : colors.statusAbove}
+        color={statusColor(status)}
       />
     );
   };
