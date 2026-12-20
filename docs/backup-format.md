@@ -1,125 +1,146 @@
-# Backup format
+# Backup format (v3)
 
-Settings > Backup exports the whole local database as one JSON file and can
-replace it from such a file. This document describes the file.
+**Settings > Backup** exports the local SQLite database as a single JSON file (`anti-recipes-backup-YYYY-MM-DD-HHmm.json`), and **Settings > Cloud** exposes the same format through `GET /export` on the local backend. Both local and cloud exports can be restored through **Restore from JSON**.
 
-> A backup is plain, unencrypted text. It contains personal data, including
-> body weight when set, targets, recipes, meals and hydration. Never commit
-> one to a public repository.
+> A backup is plain, unencrypted JSON. It contains personal data, including body weight when set, targets, recipes, meals, hydration, and local photo file paths. Never commit one to a public repository.
 
-## Envelope
+## Envelope (version 3)
 
 ```json
 {
   "format": "anti-recipes-backup",
-  "version": 1,
-  "schemaVersion": 3,
+  "version": 3,
   "exportedAt": "2026-10-06T15:30:12.481Z",
-  "data": {
-    "user_profiles": [
+  "tables": {
+    "userProfiles": [
       {
-        "id": 1,
-        "body_weight_kg": null,
-        "protein_g_per_day": 160.0,
-        "fat_g_per_day": 70.0,
-        "meals_per_day": 3,
-        "protein_per_meal_min": 50.0,
-        "protein_per_meal_max": 55.0
+        "id": "019a0000-0000-7000-8000-000000000001",
+        "updatedAt": 1759764612481,
+        "deletedAt": null,
+        "bodyWeightKg": null,
+        "proteinGPerDay": 160,
+        "fatGPerDay": 70,
+        "mealsPerDay": 3,
+        "proteinPerMealMin": 50,
+        "proteinPerMealMax": 55
       }
     ],
-    "week_schedule_entries": [
-      { "weekday": 1, "day_type": "training" },
-      { "weekday": 7, "day_type": "rest" }
+    "weekSchedule": [
+      {
+        "id": "019a0000-0000-7000-8000-000000000002",
+        "updatedAt": 1759764612481,
+        "deletedAt": null,
+        "weekday": 1,
+        "dayType": "training"
+      }
     ],
     "recipes": [
       {
-        "id": 1,
+        "id": "019a0000-0000-7000-8000-000000000003",
+        "updatedAt": 1759764612481,
+        "deletedAt": null,
         "name": "Roast chicken",
         "kind": "proteinBase",
-        "expected_yield_factor": 0.72,
+        "expectedYieldFactor": 0.72,
         "notes": null,
-        "created_at": "2026-10-01T09:00:00.000Z"
+        "imagePath": null,
+        "createdAt": "2026-10-01T09:00:00.000Z"
       }
     ],
-    "meal_logs": [
+    "mealLogs": [
       {
-        "id": 1,
-        "date": "2026-10-05T03:00:00.000Z",
+        "id": "019a0000-0000-7000-8000-000000000004",
+        "updatedAt": 1759764612481,
+        "deletedAt": null,
+        "date": "2026-10-05",
         "slot": 1,
-        "day_type": "training"
+        "dayType": "training"
       }
     ]
   }
 }
 ```
 
-(Abbreviated: a real file has every table listed below.)
+(Abbreviated: a real file includes every table listed below.)
 
 | Field | Meaning |
 |-------|---------|
-| `format` | Always `anti-recipes-backup`. Anything else is rejected. |
-| `version` | Version of this envelope layout. Currently `1`. |
-| `schemaVersion` | Database schema version the data was exported from. |
-| `exportedAt` | UTC timestamp of the export. |
-| `data` | One array of rows per table. |
+| `format` | Always `"anti-recipes-backup"`. Anything else returns `wrongFormat`. |
+| `version` | Envelope version. Current exports use `3`. Importer also accepts `1` and `2` (legacy Flutter backups). |
+| `exportedAt` | ISO 8601 UTC timestamp of the export. |
+| `tables` | Object mapping every entity name (`camelCase`) to its array of rows, including soft-deleted tombstones (`deletedAt !== null`). |
 
-## Rows
+## Common row fields
 
-- Keys are the SQL column names (`snake_case`), so renaming a Dart field does
-  not change the format.
-- Numbers are JSON numbers; booleans are `true` / `false`.
-- Enums are stored by name: `day_type` is `training` or `rest`; `kind` is one
-  of the `RecipeKind` names (`proteinBase`, `carbBase`, ...).
-- Timestamps are UTC ISO 8601 strings with a trailing `Z`. Dates that mean a
-  calendar day (`meal_logs.date`, `hydration_logs.date`, `day_logs.date`) are
-  the local midnight of that day, stored as the matching UTC instant.
-  Restoring on a device in a different time zone therefore keeps the same
-  instants, which may fall on a neighboring calendar day there.
-- `null` is allowed only where the column is nullable. Primary and foreign
-  keys are exported as-is, so relations survive the round trip.
-- Rows appear in table (`rowid`) order.
+Every entity row in Backup v3 uses `camelCase` keys validated by strict Zod schemas in `packages/shared/src/schema/entities.ts`:
 
-## Tables
+- `id`: UUIDv7 string (primary key; also used as MongoDB `_id`).
+- `updatedAt`: non-negative integer epoch milliseconds.
+- `deletedAt`: non-negative integer epoch milliseconds when soft-deleted (tombstone), or `null` when active.
 
-Listed in dependency order, which is also the insert order of an import
-(deletes run in reverse). The list is defined in
-`lib/features/backup/data/backup_schema.dart` and a test fails if a table of
-the database is missing from it.
+Additional format rules:
 
-`user_profiles`, `day_type_target_rows`, `week_schedule_entries`,
-`ingredients`, `tools`, `recipes`, `recipe_ingredients`, `recipe_steps`,
-`recipe_tools`, `batch_sessions`, `batch_items`, `meal_logs`,
-`meal_components`, `hydration_logs`, `day_logs` (since schema 2),
-`app_settings` (since schema 3).
+- Calendar-day fields (`batchSessions.cookedOn`, `coversFrom`, `coversTo`; `mealLogs.date`; `hydrationLogs.date`; `dayLogs.date`) are `YYYY-MM-DD` strings.
+- Timestamp fields (`recipes.createdAt`, `hydrationLogs.loggedAt`) are ISO 8601 timestamps.
+- Enums: `dayType` is `"training"` or `"rest"`; `kind` is one of `RECIPE_KINDS` (`"proteinBase"`, `"carbBase"`, `"sauce"`, `"vegetable"`, `"complete"`).
+- `mealComponents` enforces that exactly one of `batchItemId` or `ingredientId` is non-null.
+- `recipes.imagePath` and `tools.imagePath` hold local device URIs (nullable). Photos are not embedded in the JSON backup or uploaded to MongoDB.
 
-## Import rules
+## Tables (foreign-key order)
 
-Import replaces everything: all current rows are deleted and the backup's
-rows are inserted, in one transaction with foreign keys enforced. If anything
-fails, the transaction is rolled back and the database is left exactly as it
-was. The app asks for confirmation, showing the row counts of the file, before
-it erases anything.
+Defined as `ENTITY_NAMES` in `packages/shared/src/schema/entities.ts`:
 
-A file is rejected with a readable message when:
+1. `userProfiles`
+2. `dayTypeTargets`
+3. `weekSchedule`
+4. `ingredients`
+5. `tools`
+6. `recipes`
+7. `recipeIngredients`
+8. `recipeSteps`
+9. `recipeTools`
+10. `batchSessions`
+11. `batchItems`
+12. `mealLogs`
+13. `mealComponents`
+14. `hydrationLogs`
+15. `dayLogs`
+16. `appSettings`
 
-- it is not valid JSON, or `format` is not `anti-recipes-backup`;
-- `version` is newer than the app understands, or `schemaVersion` is newer
-  than the app's database;
-- a required table is missing, an unknown table or column appears, or a value
-  has the wrong type, an unknown enum name or an unparsable date;
-- a row breaks a database rule (foreign key, unique key, check constraint).
+## Parsing and validation
 
-## Versioning policy
+`parseBackup(json, now, options)` in `packages/shared/src/backup/backupV3.ts` validates the entire document before any database write occurs and never throws. Error codes:
 
-- `version` changes only when the envelope itself changes incompatibly. The
-  app imports every version up to the one it knows.
-- `schemaVersion` follows the database. Adding a table or a column with a
-  default bumps it; the app still imports older backups:
-  - a table introduced after the backup's `schemaVersion` may be absent and
-    loads as empty (for example `day_logs` in a schema 1 backup);
-  - a column added later with a default may be absent from rows and gets its
-    default.
-- A backup from a newer app than the one importing it is refused, with a
-  message asking to update the app.
-- Removing or retyping a column is a breaking change: it requires a
-  `version` bump and an upgrade step in the importer.
+- `notJson`: invalid JSON syntax or non-object root.
+- `wrongFormat`: `format` is not `"anti-recipes-backup"`.
+- `unsupportedVersion`: `version` is not an integer in `1..3` (or a legacy backup has an unsupported `schemaVersion`).
+- `invalidRow`: invalid `exportedAt`, missing or unknown table, or any row failing its strict Zod schema (includes table name, index, and field path in `detail`).
+
+## Merge restore semantics
+
+`importBackup(db, backup)` in `apps/mobile/src/db/backup.ts` **merges** rather than wipes the local database, inside a single SQLite transaction:
+
+1. All incoming rows are validated with `ENTITY_SCHEMAS` before the transaction opens.
+2. For each entity in `ENTITY_NAMES` order, `mergeRows(local, incoming)` selects an incoming row only when its `id` is absent locally or `incoming.updatedAt > local.updatedAt`.
+3. Tombstones (`deletedAt !== null`) are treated like any other row: a newer tombstone deletes a live local row, and an older live incoming row never resurrects a newer local tombstone.
+4. For entities with active natural-key uniqueness constraints (for example `ingredients.name`, `tools.name`, `dayLogs.date`, `mealLogs.(date, slot)`, `appSettings.key`), a conflicting active local row with a different `id` is soft-deleted only if the incoming row is newer; otherwise the newer local row is kept.
+5. Every applied write routes through `write()` / `softDelete()`, so the outbox stays consistent.
+
+If validation fails, nothing in SQLite changes and the user sees a localized message explaining the problem.
+
+## Legacy Flutter backup import (v1 and v2)
+
+`legacyToV3(doc, now, options)` in `packages/shared/src/backup/legacyImport.ts` converts older Flutter backups (`version: 1` or `2`, `data` envelope, `snake_case` tables, integer IDs, `schemaVersion` 1 to 3) into validated Backup v3:
+
+- Maps legacy table names to `ENTITY_NAMES` (e.g. `user_profiles` -> `userProfiles`, `day_type_target_rows` -> `dayTypeTargets`, `week_schedule_entries` -> `weekSchedule`). Tables introduced after the legacy file's `schemaVersion` (`day_logs` in v2, `app_settings` in v3) default to empty arrays when absent.
+- Assigns new UUIDv7 IDs in ascending old integer ID order per table so ordering is preserved.
+- Remaps all foreign keys across tables (`recipe_id`, `ingredient_id`, `tool_id`, `batch_session_id`, `batch_item_id`, `meal_log_id`).
+- Remaps legacy integer IDs embedded inside `app_settings` JSON values for `shopping_checked_ids` and `active_plan_selection` (`recipeIds`, `fresh`, `leftoverIds`).
+- Converts ISO timestamp date fields (`cooked_on`, `covers_from`, `covers_to`, `date`) to `YYYY-MM-DD` strings in the device's local timezone (injectable via `timeZoneOffsetMinutes` for tests).
+- Sets `updatedAt = now`, `deletedAt = null`, and `imagePath = null` on recipes and tools.
+
+Note: legacy backups stored day-level dates as UTC instants matching local midnight, so restoring a legacy backup in a different timezone can shift those dates by one calendar day.
+
+## Server export
+
+`GET /export` on `apps/server` (requires `Authorization: Bearer <API_TOKEN>`) returns a Backup v3 JSON document containing all documents from every MongoDB collection, including tombstones, with `Content-Disposition: attachment; filename="anti-recipes-<YYYY-MM-DD>.json"`.

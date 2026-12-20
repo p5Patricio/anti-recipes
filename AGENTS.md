@@ -1,102 +1,107 @@
 # AGENTS.md
 
-Context and rules for AI coding agents working on **anti-recipes**. Read this first, then follow the pointers. Everything here was verified against the repository on 2026-11-26 (`main` after pull request #10, which delivered Milestone 1).
+Context and rules for AI coding agents working on **anti-recipes**. Read this first, then follow the pointers. Updated for the React Native / TypeScript monorepo rewrite on 2026-12-20.
 
 ## What this project is
 
-A local-first **Flutter (Android only)** app for modular batch cooking with calorie and carb cycling. The user cooks components once or twice a week, then composes meals from cooked stock while the app tracks protein per meal, daily targets, hydration, fiber and fruit/vegetable portions. One user, one phone, no backend, no accounts. Full vision: [docs/product-vision.md](docs/product-vision.md).
+A local-first **React Native (Expo, Android)** recipe book and modular batch-cooking app with calorie and carb cycling, backed by an optional on-demand **Node/Fastify** local server (`apps/server`) for MongoDB Atlas sync and Gemini recipe assistance. The user cooks components once or twice a week, then composes meals from cooked stock while the app tracks protein per meal, daily targets, hydration, fiber, and fruit/vegetable portions. One user, one phone, no accounts. Full vision: [docs/product-vision.md](docs/product-vision.md).
 
 ## Status in one paragraph
 
-The MVP (tasks T0 to T9) is implemented: targets, recipes, pantry and meal composer, Today dashboard, reverse batch planner with shopping list, and JSON backup. The MVP and a GitHub Actions CI workflow are merged into `main` (pull requests #1 to #9). On top of it, **Milestone 1** (schema v3 `app_settings` table, persistence of the planner selection and shopping checklist, rest-day carb floor lowered to 245 g, removal of the empty `shopping/` folders) was merged by pull request #10, and a visual rebrand (dark-first theme, duck logo, launcher icon and splash) by pull request #11. The UI is available in English and Spanish (see "Localization" in docs/development-guide.md). 283 tests pass, `flutter analyze` is clean and `dart format` needs no changes. The app booted on an Android emulator, but a human has not walked through all flows. Details: [docs/current-status.md](docs/current-status.md). What to do next: [docs/development-plan.md](docs/development-plan.md).
+The React Native rewrite replaced the Flutter/Dart app entirely (`packages/shared`, `apps/mobile`, `apps/server`). All 14 rewrite tasks are implemented on `feat/react-native-rewrite`: pure TypeScript domain math, UUIDv7 IDs, Zod schemas, Backup v3 codec with legacy Flutter v1/v2 import, Fastify backend with Bearer auth, sync push, full export and Gemini endpoints, Expo Router 5-tab app (Recipes, Today, Pantry, Plan, Settings), SQLite/Drizzle storage with transactional outbox, English/Spanish i18next localization, dark-first duck branding, and Node 22 GitHub Actions CI. **268 tests pass** (144 shared, 21 server, 103 mobile) and `npm run typecheck` is clean across all workspaces. Details: [docs/current-status.md](docs/current-status.md).
 
 ## Document map
 
 | Need | Read |
 |------|------|
 | Product goals, nutrition rules, palette | [docs/product-vision.md](docs/product-vision.md) |
-| Layers, tables, calculation rules, state | [docs/architecture.md](docs/architecture.md) |
-| What exists, branches, known gaps | [docs/current-status.md](docs/current-status.md) |
-| Build order and roadmap, QA checklist | [docs/development-plan.md](docs/development-plan.md) |
-| Setup, commands, git workflow, test gotchas | [docs/development-guide.md](docs/development-guide.md) |
-| Backup JSON format | [docs/backup-format.md](docs/backup-format.md) |
-| Original specs and evidence of the MVP build | [odd/tasks/anti-recipes-mvp.md](odd/tasks/anti-recipes-mvp.md) |
+| Monorepo layers, schemas, sync, AI, rules | [docs/architecture.md](docs/architecture.md) |
+| What exists, test results, known gaps | [docs/current-status.md](docs/current-status.md) |
+| Rewrite summary, roadmap, QA checklist | [docs/development-plan.md](docs/development-plan.md) |
+| Setup, commands, Windows plugin, emulator URL | [docs/development-guide.md](docs/development-guide.md) |
+| Backup v3 JSON format & legacy v1/v2 import | [docs/backup-format.md](docs/backup-format.md) |
+| Local backend setup, firewall, Tailscale | [apps/server/README.md](apps/server/README.md) |
+| Rewrite spec and task plan | [docs/superpowers/specs/2026-12-16-react-native-rewrite-design.md](docs/superpowers/specs/2026-12-16-react-native-rewrite-design.md) |
 
 ## Commands
 
-Run in Git Bash from the repository root. Put Flutter on the path first: `export PATH="/c/src/flutter/bin:$PATH"` (already on the user `PATH` in new terminals).
+Run from the repository root (Node 22+):
 
 ```bash
-flutter pub get
-dart run build_runner build -d   # after changing drift tables or DAOs; commit the *.g.dart files
-dart format lib test
-flutter analyze
-flutter test
-flutter run -d emulator-5554     # emulator: emulator -avd anti_recipes_pixel
+npm ci                              # install exact lockfile dependencies
+npm run typecheck                   # tsc --noEmit across all workspaces
+npm test                            # Vitest (shared, server) + Jest (mobile)
+npm run dev -w apps/server          # local backend (reads apps/server/.env)
 ```
 
-Environment: Flutter 3.47.6 (`C:\src\flutter`), JDK 17, Android SDK `C:\Android\Sdk`, AVD `anti_recipes_pixel`. In Git Bash never pass unquoted `C:\\...` paths (backslashes are lost); use forward slashes or quotes.
+Android emulator (from `apps/mobile`):
+
+```bash
+npx expo run:android                # builds & launches on AVD anti_recipes_pixel
+```
+
+Environment: Node 22+ (`.nvmrc`), JDK 17, Android SDK `C:\Android\Sdk`, AVD `anti_recipes_pixel`. On the Android emulator, the host backend URL is `http://10.0.2.2:<port>` (default port `8787`). In Git Bash never pass unquoted `C:\\...` paths; use forward slashes or quotes.
+
+Windows builds automatically apply the local Expo config plugin [`apps/mobile/plugins/withWindowsLongPathBuild.js`](apps/mobile/plugins/withWindowsLongPathBuild.js) during prebuild to keep CMake staging directories short and cap object path lengths.
 
 ## Architecture rules (do not break)
 
-1. **Feature-first slices** under `lib/features/<name>/{domain,data,presentation}`; shared code in `lib/core`.
-2. **Domain is pure Dart.** No imports of Flutter, drift or Riverpod in `domain/` or `lib/core/nutrition`. Nutrition rules live there and are unit-tested with exact numbers.
-3. **Derive, do not store.** Stock remaining, derived carbs, per-100 g values, shopping lists and plan results are computed. Never add a column that caches them.
-4. **Carbs come from calories.** `carbs = (kcal - protein x 4 - fat x 9) / 4`. The configured carb range only produces a warning. Do not change the configured ranges or the derivation without an owner decision (see vision doc); the rest-day floor of 245 g from Milestone 1 was confirmed by the owner on 2026-11-26 as the current default.
-5. **Nutrients use raw weights spread over measured cooked weight.** Do not compute macros from cooked weight times a per-100 g raw value.
-6. **Every drift `watch` trigger needs distinct SQL text** (for example `SELECT 1 AS watch_stock`). drift shares streams by SQL, and identical SQL silently freezes unrelated streams.
-7. **Forms load once and keep local state.** Do not make form fields depend on a live stream.
-8. **Schema changes** require: bump `schemaVersion`, `onUpgrade` step, regenerate, register the table in `lib/features/backup/data/backup_schema.dart`, extend `test/helpers/backup_fixtures.dart`, add a migration test, update docs. Checklist in [docs/development-guide.md](docs/development-guide.md).
-9. **Minimal dependencies.** Current runtime packages: `flutter_riverpod`, `drift`, `drift_flutter`, `file_picker`, `intl` and `flutter_localizations` (SDK). Ask before adding another.
-10. **Platform code behind abstractions** (for example `BackupFileGateway`) so tests never touch plugins.
+1. **Workspace boundaries.** `packages/shared` holds pure domain logic, UUIDv7 IDs, Zod schemas, and backup codec. `apps/mobile` and `apps/server` depend on `@anti-recipes/shared`; never the reverse.
+2. **Domain is pure TypeScript.** No imports from React, React Native, SQLite, Fastify, or the network in `packages/shared/src/domain`.
+3. **Derive, do not store.** Stock remaining, derived carbs, per-100 g values, shopping lists, and plan results are computed.
+4. **Carbs come from calories.** `carbs = (kcal - protein * 4 - fat * 9) / 4`. The configured carb range only warns. Rest-day floor of 245 g (`Range(245, 305)`) was confirmed by the owner on 2026-11-26 as the current default.
+5. **Nutrients use raw weights spread over measured cooked weight.** Never compute macros from cooked weight times raw per-100 g.
+6. **Every table uses UUIDv7 + soft delete + `updatedAt`.** All mobile writes go through `write()` / `softDelete()` in `apps/mobile/src/db/outbox.ts` so the `outbox` stays synchronized inside the same transaction.
+7. **Forms load once and keep local state.** Never reset edited form fields when the database notifies a change.
+8. **Single-value targets** count as `within` at plus or minus 5% (implementation assumption).
+9. **Schema changes** require updating `packages/shared/src/schema/entities.ts`, `legacyImport.ts` (if applicable), `apps/mobile/src/db/schema.ts`, `MIGRATIONS` in `apps/mobile/src/db/migrations.ts`, fixtures/tests, and `docs/`.
+10. **Minimal dependencies.** Ask the owner before adding packages beyond the approved stack.
 
 ## Conventions
 
-- **Language of artifacts: English** (code, comments, tests, docs, commit messages). User-visible text is the exception: it lives in `lib/l10n/app_en.arb` (source) and `lib/l10n/app_es.arb` (neutral Latin American Spanish) and is read through `context.l10n`; never hardcode UI strings in widgets, and add every new key to both files. The maintainer talks to you in Spanish; reply in the language of their message, but never put Spanish or slang into files unless explicitly asked.
-- **Commits:** Conventional Commits. **Never add `Co-Authored-By` or any AI attribution** to commits or PR text (the maintainer's global rule overrides tool defaults).
-- **Branches:** `feat/...`, `fix/...`, `docs/...`. Keep commits to one reviewable unit with its tests and docs; about 400 authored changed lines is a planning guide, never a reason to delete tests, comments or blank lines.
-- **Land work through pull requests into `main`** (CI runs `flutter analyze` and `flutter test`). Push branches when asked; open or merge a pull request only when the owner asks.
-- **Formatting and lint:** `dart format` and `flutter analyze` must be clean before you report done.
-- **Theme:** use `AppColors` and `AppTheme` tokens (dark-first: ink `#0B0B0C`, cream `#F2E6CF`, ink red `#BF2D28`, blossom `#F2A0B0`, kraft `#C9A27A`). No hardcoded colors in widgets. Status colors: blossom within target, kraft below, light ink red above.
+- **Language of artifacts: English** (code, comments, tests, docs, commit messages). User-visible text lives in `apps/mobile/src/i18n/en.json` and `apps/mobile/src/i18n/es.json` (neutral Latin American Spanish) and is read via `useT()`; never hardcode UI strings in components, and add every new key to both files. The maintainer talks to you in Spanish; reply in the language of their message, never put Spanish or slang into technical artifacts.
+- **Commits:** Conventional Commits. **Never add `Co-Authored-By` or any AI attribution** to commits or PR text.
+- **Branches:** `feat/...`, `fix/...`, `docs/...`. Keep commits focused and reviewable (about 400 authored changed lines as a guide, never a reason to drop tests or clarity).
+- **Land work through pull requests into `main`** (CI runs `npm ci`, `npm run typecheck`, `npm test` on Node 22). Push or open/merge PRs only when the owner asks.
+- **Theme tokens:** use `colors` and `statusColor()` from `apps/mobile/src/theme/colors.ts` (ink `#0B0B0C`, surface `#161517`, surfaceRaised `#211F21`, outline `#3A3638`, cream `#F2E6CF`, creamMuted `#B9AE9A`, inkRed `#BF2D28`, inkRedLight `#E8645B`, blossom `#F2A0B0`, kraft `#C9A27A`, error `#FF7F73`). Status: within blossom, below kraft, above inkRedLight. No hardcoded colors in components.
 
 ## Privacy: this repository is public
 
-Never commit body weight, real nutrition targets, meal history, backups, `*.db`, `*.sqlite`, `local_seed.json` or an `exports/` folder (all gitignored). The repository carries only generic example defaults. Backups contain personal data and are unencrypted.
+Never commit body weight, real nutrition targets, meal history, backups, `*.db`, `*.sqlite`, `local_seed.json`, `exports/`, or `.env` files (all gitignored). Secrets (`MONGODB_URI`, `API_TOKEN`, `GEMINI_API_KEY`) live only in `apps/server/.env` locally; commit only `apps/server/.env.example` with empty values. Never read, print, or modify `.env` files without explicit owner authorization. Backups contain personal data and are unencrypted.
 
 ## Testing
 
-283 tests; mirror `lib/` under `test/`. Use in-memory `AppDatabase(NativeDatabase.memory())` and the helpers in `test/helpers/`. Hard-won rules:
+268 tests total:
 
-- Widget tests that mount drift streams must unmount the tree **inside the test body** (`await tester.pumpWidget(const SizedBox()); await tester.pump(const Duration(milliseconds: 10));`).
-- Never `await` a drift stream (`.first`) inside `testWidgets`; use `select(...).get()` or DAO `load*` methods.
-- Helper files under `test/` must not end in `_test.dart`.
-- If `flutter test` fails on `sqlite3.dll`, run `taskkill //F //IM flutter_tester.exe`.
-- Riverpod 3: use `NotifierProvider` (no `StateProvider`); `Override` is exported from `package:flutter_riverpod/misc.dart`.
-- Fixed dates in tests: 2026-10-05 is a Monday.
+- `packages/shared` (Vitest): 16 files, 144 tests — domain math, UUIDv7, schemas, Backup v3, legacy import, merge.
+- `apps/server` (Vitest + `mongodb-memory-server` + fake Gemini): 4 files, 21 tests — auth, sync push, export, AI endpoints.
+- `apps/mobile` (Jest `jest-expo` + RNTL + in-memory `better-sqlite3`): 20 suites, 103 tests — i18n parity, tabs, DB/outbox/backup/seed, screens, cloud sync.
 
-More in [docs/development-guide.md](docs/development-guide.md).
+Fixed date in tests: `2026-10-05` is a Monday.
 
 ## Where things live
 
 | Topic | Files |
 |-------|-------|
-| Engine: targets, carbs, meal check, progress | `lib/features/nutrition_targets/domain/nutrition_engine.dart`, `nutrition_plan.dart` |
-| Shared value objects | `lib/core/nutrition/nutrients.dart`, `range.dart` |
-| Yield and recipe math | `lib/features/recipes/domain/yield_calculator.dart`, `recipe_nutrition.dart`, `energy_check.dart` |
-| Database | `lib/core/database/tables.dart`, `app_database.dart`, `database_provider.dart` |
-| DAOs | `lib/features/*/data/*_dao.dart` |
-| Day summary and composer helpers | `lib/features/meal_log/domain/` |
-| Planner and shopping list | `lib/features/batch_planner/domain/batch_planner.dart`, `shopping_list.dart` |
-| Backup | `lib/features/backup/` |
-| App shell and tabs | `lib/app_shell.dart` (Today, Recipes, Pantry, Plan, Settings) |
-| Theme | `lib/core/theme/` |
+| UUIDv7 | `packages/shared/src/ids/uuid.ts` (polyfill: `apps/mobile/src/polyfills/crypto.ts`) |
+| Domain engine & math | `packages/shared/src/domain/{nutrition,recipes,inventory,mealLog,planner}/` |
+| Entity & AI Zod schemas | `packages/shared/src/schema/{entities,ai}.ts` |
+| Backup v3, legacy import, merge | `packages/shared/src/backup/{backupV3,legacyImport,merge}.ts` |
+| Mobile DB, migrations, outbox, seed | `apps/mobile/src/db/{schema,migrations,outbox,backup,seed,client}.ts`, `repos/` |
+| Mobile tabs & screens | `apps/mobile/app/(tabs)/{recipes,today,pantry,plan,settings}/` |
+| Mobile cloud sync & API client | `apps/mobile/src/cloud/{config,api,sync,context}.ts` |
+| Mobile theme & i18n | `apps/mobile/src/theme/`, `apps/mobile/src/i18n/{en,es}.json` |
+| Windows CMake long-path plugin | `apps/mobile/plugins/withWindowsLongPathBuild.js` |
+| Server app, config, routes, AI | `apps/server/src/{app,config,main}.ts`, `routes/`, `ai/`, `db/mongo.ts` |
 
 ## Known pitfalls and open items
 
-- **Product decision (owner-confirmed 2026-11-26, "for now"):** Milestone 1 lowered the rest-day carbohydrate floor to 245 g (`Range(245, 305)`), so derived rest-day carbs (about 251.25 g) are within target and raise no warning. The original specification said 270 to 305 g. The owner chose to keep 245 g as the current default; treat any further change as an owner decision.
-- Single-value targets count as "within" at plus or minus 5%: an implementation assumption, not an owner decision.
-- Not done yet: onboarding, light theme (the app is dark-only since pull request #11, which also added the duck logo, launcher icon and splash), release build and signing (CI exists but only analyzes and tests). Planner selection and shopping checklist persistence are implemented in Milestone 1 via `app_settings` (schema v3), merged in pull request #10.
-- The file picker backup flow has only been tested through a fake gateway, never on a device.
+- **Rest-day carb floor (owner-confirmed 2026-11-26, "for now"):** default rest range is `Range(245, 305)` so derived rest carbs (`251.25 g`) evaluate `within` target.
+- **Single-value target tolerance:** plus or minus 5% is an implementation assumption, not an owner decision.
+- **No ESLint/Prettier configured yet:** CI runs `typecheck` and `test` only. Do not add linter packages without asking.
+- **Local backend & Gemini:** `apps/server` requires `MONGODB_URI` and `API_TOKEN`; without `GEMINI_API_KEY`, `/ai/*` returns `503 aiNotConfigured`.
+- **Photos stay on device:** `imagePath` URIs are not uploaded to MongoDB.
+- **Not done yet:** first-run onboarding, light theme, release build/signing, hosted backend deployment, cloud photo storage, automatic background sync.
 
 ## Review workflow used in this repo
 
@@ -108,4 +113,4 @@ The maintainer uses `gentle-ai` receipt-driven review. After a work-unit commit,
 - Prefer the smallest change that satisfies the request; keep unrelated files untouched and preserve other people's uncommitted work.
 - Ask one question at a time, only for real product decisions.
 - Report faithfully: say what you ran and what it printed, and call out anything skipped or failing.
-- When behavior, schema or workflow changes, update the matching document under `docs/` in the same change.
+- When behavior, schema, or workflow changes, update the matching document under `docs/` in the same change.
