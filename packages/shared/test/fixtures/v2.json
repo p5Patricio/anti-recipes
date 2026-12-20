@@ -1,0 +1,160 @@
+{
+  "format": "anti-recipes-backup",
+  "version": 2,
+  "schemaVersion": 3,
+  "exportedAt": "2026-10-06T12:00:00.000Z",
+  "data": {
+    "user_profiles": [
+      {
+        "id": 1,
+        "body_weight_kg": null,
+        "protein_g_per_day": 160,
+        "fat_g_per_day": 70,
+        "meals_per_day": 3,
+        "protein_per_meal_min": 50,
+        "protein_per_meal_max": 55
+      }
+    ],
+    "day_type_target_rows": [
+      {
+        "day_type": "training",
+        "kcal_min": 2400,
+        "kcal_max": 2500,
+        "carbs_min": 270,
+        "carbs_max": 305,
+        "fiber_min": 30,
+        "fiber_max": 35,
+        "water_ml_min": 3500,
+        "water_ml_max": 4250,
+        "fruit_min": 1,
+        "fruit_max": 3,
+        "veg_min": 2,
+        "veg_max": 3
+      },
+      {
+        "day_type": "rest",
+        "kcal_min": 2230,
+        "kcal_max": 2320,
+        "carbs_min": 245,
+        "carbs_max": 305,
+        "fiber_min": 30,
+        "fiber_max": 35,
+        "water_ml_min": 3000,
+        "water_ml_max": 3500,
+        "fruit_min": 1,
+        "fruit_max": 3,
+        "veg_min": 2,
+        "veg_max": 3
+      }
+    ],
+    "week_schedule_entries": [
+      { "weekday": 1, "day_type": "training" },
+      { "weekday": 2, "day_type": "training" },
+      { "weekday": 3, "day_type": "rest" },
+      { "weekday": 4, "day_type": "training" },
+      { "weekday": 5, "day_type": "training" },
+      { "weekday": 6, "day_type": "rest" },
+      { "weekday": 7, "day_type": "rest" }
+    ],
+    "ingredients": [
+      {
+        "id": 1,
+        "name": "Chicken breast",
+        "category": "protein",
+        "is_fruit": false,
+        "is_vegetable": false,
+        "serving_g": null,
+        "kcal_100": 120,
+        "protein_100": 22.5,
+        "fat_100": 2.6,
+        "carbs_100": 0,
+        "fiber_100": 0
+      }
+    ],
+    "tools": [
+      { "id": 1, "name": "Oven" }
+    ],
+    "recipes": [
+      {
+        "id": 1,
+        "name": "Roast chicken",
+        "kind": "proteinBase",
+        "expected_yield_factor": 0.75,
+        "notes": null,
+        "created_at": "2026-10-01T09:00:00.000Z"
+      }
+    ],
+    "recipe_ingredients": [
+      { "recipe_id": 1, "ingredient_id": 1, "raw_g": 800 }
+    ],
+    "recipe_steps": [
+      {
+        "id": 1,
+        "recipe_id": 1,
+        "position": 1,
+        "technique": "Roast",
+        "temp_c": 200,
+        "minutes": 35,
+        "tool_id": 1
+      }
+    ],
+    "recipe_tools": [
+      { "recipe_id": 1, "tool_id": 1 }
+    ],
+    "batch_sessions": [
+      {
+        "id": 1,
+        "cooked_on": "2026-10-05T03:00:00.000Z",
+        "covers_from": "2026-10-05T03:00:00.000Z",
+        "covers_to": "2026-10-07T03:00:00.000Z"
+      }
+    ],
+    "batch_items": [
+      {
+        "id": 1,
+        "batch_session_id": 1,
+        "recipe_id": 1,
+        "raw_total_g": 1600,
+        "cooked_total_g": 1200
+      }
+    ],
+    "meal_logs": [
+      {
+        "id": 1,
+        "date": "2026-10-05T03:00:00.000Z",
+        "slot": 1,
+        "day_type": "training"
+      }
+    ],
+    "meal_components": [
+      {
+        "id": 1,
+        "meal_log_id": 1,
+        "batch_item_id": 1,
+        "ingredient_id": null,
+        "grams": 180
+      }
+    ],
+    "hydration_logs": [
+      {
+        "id": 1,
+        "date": "2026-10-05T03:00:00.000Z",
+        "ml": 500,
+        "logged_at": "2026-10-05T11:15:00.000Z"
+      }
+    ],
+    "day_logs": [
+      {
+        "date": "2026-10-05T03:00:00.000Z",
+        "fruit_portions": 2,
+        "veg_portions": 3
+      }
+    ],
+    "app_settings": [
+      {
+        "key": "locale_override",
+        "value": "en"
+      }
+    ]
+  }
+}

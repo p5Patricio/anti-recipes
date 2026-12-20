@@ -1,97 +1,72 @@
 # Development plan
 
-This document has two parts: **how the MVP was built** (the order matters and explains the architecture) and **what to build next**.
+This document records how the **React Native rewrite** was delivered and what remains open next.
 
-## Part 1: How the MVP was built
+## Part 1: React Native rewrite (Tasks 1–14)
 
-Work was cut into tasks that each deliver one verifiable behavior with its tests, and each task sits on the previous one. The order follows data dependencies: pure rules first, then storage, then the screens that read both.
+Following the design spec ([docs/superpowers/specs/2026-12-16-react-native-rewrite-design.md](superpowers/specs/2026-12-16-react-native-rewrite-design.md)) and implementation plan ([docs/superpowers/plans/2026-12-16-react-native-rewrite.md](superpowers/plans/2026-12-16-react-native-rewrite.md)), the Flutter app was replaced with a TypeScript npm-workspaces monorepo:
 
-| Task | Deliverable | Depends on | Why it comes here |
-|------|-------------|------------|-------------------|
-| T0 | Flutter SDK installed on the machine | None | Nothing can be built or tested without it |
-| T1 | Project scaffold, public GitHub repo, theme tokens, docs skeleton | T0 | Gives every later task a home and a visual language |
-| T2 | Pure-Dart nutrition engine and yield math | T1 | Rules are the heart of the product and need no UI or database to test |
-| T3 | drift schema, DAOs, example seeds | T2 | Storage maps onto the domain objects defined in T2 |
-| T4 | App shell, validated plan, targets screen | T3 | The first real screen; also hardened domain validation |
-| T5 | Recipes and ingredient library | T3, T4 | Recipes are the source of all nutrient data |
-| T6 | Batches, pantry stock, meal composer | T5 | Stock is made of cooked recipes; composing consumes stock |
-| T7 | Today dashboard | T4, T6 | Aggregates meals, hydration and servings against targets |
-| T8 | Batch planner and shopping list | T5, T6, T7 | Needs recipes, leftovers and per-day targets together |
-| T9 | JSON backup and restore | All tables | Must cover every table, so it comes last |
+| Task | Deliverable |
+|------|-------------|
+| 1 | Monorepo scaffold (`packages/shared`, `apps/mobile`, `apps/server`), monotonic UUIDv7 IDs |
+| 2 | Pure TypeScript nutrition core (`Range`, `Nutrients`, `deriveCarbs`, `NutritionPlan`, `NutritionEngine`) |
+| 3 | Recipe, yield, and inventory math |
+| 4 | Meal log, batch planner, and shopping list domain |
+| 5 | Zod schemas for all 16 entities, Backup v3 codec, legacy Flutter v1/v2 importer, merge logic |
+| 6 | Fastify local backend (`apps/server`) with Bearer auth, `GET /health`, `POST /sync/push`, `GET /export` |
+| 7 | Gemini endpoints (`/ai/recipe-from-ingredients`, `/ai/ingredient-macros`) with strict Zod validation |
+| 8 | Expo scaffold, dark theme tokens, i18next (`en`/`es`), 5-tab navigation (Recipes, Today, Pantry, Plan, Settings), duck branding |
+| 9 | Local SQLite/Drizzle schema, bundled migrations, transactional outbox, repos, seed and reversible seed-name translation |
+| 10 | Recipes tab (library, photo picker, search, kind filters, detail, editor, ingredients, tools) |
+| 11 | Today dashboard, meal composer (`?recipeId=` prefill), hydration, targets editor |
+| 12 | Pantry, batch planner with persisted selection, shopping checklist and text share |
+| 13 | Settings, local backup export/restore, cloud sync screen, Gemini buttons gated by `/health` |
+| 14 | Remove Flutter/Dart files, move branding assets, switch CI to Node 22, rewrite docs, emulator verification |
 
-### Delivery approach used
+The original Flutter MVP logbook remains as historical reference in `odd/tasks/anti-recipes-mvp.md`.
 
-- One branch per task, stacked: each branch started from the previous task's branch (`stacked-to-main` strategy chosen by the owner). Each branch landed in `main` through its own pull request (#1 to #8), followed by a CI workflow (#9).
-- Conventional Commits, tests and docs in the same unit of work, no AI attribution lines.
-- Tasks were implemented by a bounded writer working from the task logbook, then checked by re-running `flutter test` in the parent session.
-- Native review was offered for each candidate; the owner declined from T3 onward (see [current-status.md](current-status.md)).
+## Part 2: Verification & follow-up QA checklist
 
-### Lessons that shaped the next phases
+### Core flow check (emulator or device)
 
-- drift stream sharing by SQL text caused silent stale UI (fixed; see [architecture.md](architecture.md)).
-- Widget tests that mount drift streams must unmount the tree inside the test body.
-- Large vertical tasks produced very large branches. Smaller slices are easier to review.
+- Create an ingredient and a recipe (with optional photo), verify macros per serving.
+- Log the recipe as a meal from recipe detail (**Log as meal**), verify it appears on Today with accurate totals and protein status.
+- Log a batch with a measured cooked weight different from expected; confirm yield note and stock tracking.
+- Plan a block of days with protein and carb bases, confirm persisted selection and shopping checklist.
+- Export a local Backup v3 JSON file, modify data, and restore it (merge keeps newer edits).
+- Attempt restoring an invalid/corrupted JSON file and confirm nothing changes with a clear error message.
+- Start `apps/server`, configure `http://10.0.2.2:8787` (emulator) or LAN IP (phone) and `API_TOKEN`, press **Sync now**, call `GET /export`, and restore the exported JSON in the app.
+- Verify AI endpoints return `503` when `GEMINI_API_KEY` is unset and draft/fill forms unsaved when configured.
 
-## Part 2: What to build next
+## Part 3: Candidate next phases (proposals, not commitments)
 
-Everything below is a **proposal** until the owner confirms it. Phases are ordered by value and by risk: first make what exists trustworthy, then polish it, then extend it.
+### Phase 1: Polish & hardening
 
-### Phase 1: Make the MVP trustworthy (recommended next)
+- **First-run onboarding** to configure targets and explain the day-type cycle.
+- **Release build & signing** configuration (APK/AAB) and CI build check.
+- **Optional ESLint / Prettier** setup (requires owner approval before adding dependencies).
+- **Jest open-handle cleanup** (`A worker process has failed to exit gracefully` warning observed during `npm test -w apps/mobile`).
+- **Light theme variant** and optional system theme following.
+- **Accessibility & Spanish copy review** (contrast audit, text scaling, native speaker review).
 
-Goal: the owner uses the app for real for a week and trusts the numbers.
+### Phase 2: Cloud & AI extensions
 
-1. **Publish the work.** *Done: T2 to T9 (pull requests #1 to #8) and Milestone 1 (pull request #10) are merged into `main`.*
-2. **Manual QA pass on the emulator or phone** using the checklist below. Fix what breaks, with a test per bug. *Not done.*
-3. **Review the risky areas** that skipped native review: backup import, planner math, migrations v1 to v2 to v3. *Not done.*
-4. **Rest-day carb decision** (see [product-vision.md](product-vision.md)). Milestone 1 lowered the default rest-day carb floor to 245 g. *Confirmed by the owner on 2026-11-26 as the current default; revisit if the owner changes it.*
-5. **Add CI**: a GitHub Actions workflow running `flutter analyze` and `flutter test` on pull requests. *Done (pull request #9).*
+- **Real MongoDB Atlas & Gemini end-to-end validation** against the owner's configured `apps/server/.env`.
+- **Cloud photo storage** (currently photos remain on-device only).
+- **Hosted backend deployment** option (Render/Fly/Cloud Run) for syncing outside home without Tailscale.
+- **Backup encryption** or passphrase protection.
+- **Incremental pull sync** (currently pull is via `GET /export` + JSON restore).
 
-Exit criteria: analyze and tests green in CI (met); the QA checklist passes on a physical device; the first real cooking week is logged without workarounds.
+### Phase 3: Product ideas
 
-**Manual QA checklist**
-
-- Create an ingredient, then a recipe with a yield factor, two tools and three steps; check macros per 100 g cooked.
-- Log a batch with a measured cooked weight different from expected; confirm the yield note and the optional recipe update.
-- Compose all three meals on Today from stock plus a fresh ingredient; confirm protein chips, remaining stock and day totals.
-- Add hydration, undo it, change fruit and vegetable counts, move to another day and back.
-- Plan Monday to Wednesday with a protein base and a carb base; compare the quantities with a hand calculation; open the shopping list and copy it as text.
-- Use "Start cooking" and check the batch log is prefilled.
-- Export a backup, change data, import the backup, confirm the data returns exactly; try importing a corrupted file and confirm nothing changes.
-- Kill and restart the app; confirm data persists.
-
-### Phase 2: Product polish
-
-Goal: the app feels finished and is pleasant on day one.
-
-- ~~Launcher icon and native splash from the mascot logo.~~ Done in pull request #11 (duck logo).
-- First-run onboarding that asks for weight and targets and explains the day-type cycle.
-- ~~Dark theme derived from the same tokens.~~ Done in pull request #11; an optional light variant and following the system theme remain open.
-- (Completed in Phase 1: Persist the planner selection and shopping ticks across restarts; remove the empty `shopping/` folder).
-- ~~Spanish localization~~ Done: English and Spanish, system language with a manual override in Settings.
-
-Exit criteria: a fresh install reaches a configured, usable state without opening Settings first.
-
-### Phase 3: Quality and release
-
-- Release build configuration: application signing, version numbering, a release APK or app bundle.
-- Optional backup hardening: encrypted export or a passphrase (the format is plaintext today).
-- Performance check with a realistic amount of history (months of meals).
-- Accessibility pass: text scaling, contrast of status colors, touch target sizes.
-
-### Phase 4: Candidate features (ideas, not commitments)
-
-These are not in scope and each needs a short product discussion before design.
-
-- Weekly review: adherence to protein, calories, hydration and fiber over a week.
-- Trend of body weight against the plan (only if the owner wants to log weight over time).
-- Ingredient import from a public food database or a barcode scan.
-- Cooking-day reminder notification.
-- Recipe photos.
-- iOS support (requires a macOS build machine or macOS CI).
+- Weekly adherence review (protein, kcal, hydration, fiber).
+- Body weight trend over time (optional).
+- Barcode / public food database ingredient import.
+- Cooking-day reminders.
+- iOS support.
 
 ## How to pick up work
 
-1. Read [current-status.md](current-status.md) for the delivery state and open issues.
-2. Read `odd/tasks/anti-recipes-mvp.md` for the original specs and evidence.
-3. Follow [development-guide.md](development-guide.md) to set up and branch.
-4. Keep tasks small: one behavior with its tests and docs per commit, about 400 authored lines as a planning guide.
+1. Read [AGENTS.md](../AGENTS.md) and [current-status.md](current-status.md).
+2. Follow [development-guide.md](development-guide.md) for commands and conventions.
+3. Keep changes small and focused with matching tests and docs.

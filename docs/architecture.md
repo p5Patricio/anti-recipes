@@ -4,124 +4,129 @@
 
 | Concern | Choice |
 |---------|--------|
-| Framework | Flutter 3.47 (Dart 3.13), Android only (`dev.antirecipes.anti_recipes`) |
-| State management | Riverpod 3 (`flutter_riverpod`) |
-| Storage | SQLite through drift (`drift`, `drift_flutter`), schema version 3 |
-| File access | `file_picker` 13 (Storage Access Framework, no storage permission) |
-| Backend / auth | None |
-| Tests | `flutter_test`, in-memory drift databases (`sqlite3` as dev dependency) |
+| Monorepo | npm workspaces (`packages/shared`, `apps/mobile`, `apps/server`), Node 22+ |
+| Shared domain & schemas | Pure TypeScript, `zod` v3, Vitest |
+| Mobile app | Expo (SDK 58), React Native 0.88, React 19, `expo-router`, Android (`com.antirecipes.app`) |
+| Local storage | `expo-sqlite` + Drizzle ORM, bundled SQL migrations, transactional `outbox` table |
+| Mobile localization & secrets | `i18next` + `react-i18next` + `expo-localization`, `expo-secure-store` |
+| Mobile media & files | `expo-image-picker`, `expo-file-system`, `expo-document-picker`, `expo-sharing` |
+| Local backend | Fastify 5, official `mongodb` driver (Atlas), `@google/genai`, `tsx` |
+| Tests | Vitest (`packages/shared`, `apps/server` with `mongodb-memory-server`), Jest (`jest-expo`) + React Native Testing Library (`apps/mobile` with in-memory `better-sqlite3`) |
 
-Dependencies are deliberately few. Add a package only when the standard library and the current stack cannot do the job.
+Dependencies are intentionally constrained. Ask the owner before adding packages outside the approved stack.
 
-## Layers and the dependency rule
-
-Each feature is a vertical slice with three layers:
-
-```
-presentation  ->  domain  <-  data
-(widgets,         (pure Dart,   (drift DAOs,
- providers)        no Flutter,   mapping rows
-                   no drift)     to domain)
-```
-
-- **domain** imports nothing from Flutter, drift or Riverpod. This is where every nutrition rule lives.
-- **data** adapts the database to the domain (DAOs and plain Dart view classes).
-- **presentation** holds Riverpod providers and widgets. Screens follow a container/presentational split: a stateful container owns form state and validation, small stateless widgets render sections.
-
-## Project structure
+## Monorepo layout and dependency rule
 
 ```
-lib/
-  main.dart, app.dart, app_shell.dart      # entry, MaterialApp, 5-tab shell
-  core/
-    database/       # drift tables, AppDatabase, migrations, providers, date helpers
-    nutrition/      # Nutrients, Range (shared value objects, pure Dart)
-    formatting/     # date and gram formatting
-    theme/          # AppColors, AppTheme.light()
-    widgets/        # NumberField and number parsing, ComingSoonView
-  features/
-    nutrition_targets/   # day types, plan, schedule, NutritionEngine, targets screen
-    recipes/             # recipes, ingredient library, yield and macro math
-    inventory/           # batch logging, pantry stock, batch item detail
-    meal_log/            # Today dashboard, meal composer, day summary
-    batch_planner/       # reverse planner, shopping list, plan screen
-    backup/              # JSON export and import
-    settings/            # settings screen (links to targets and backup)
-test/                    # mirrors lib/; helpers/ holds shared fixtures
-docs/                    # this documentation
-odd/tasks/               # task logbook used during the build
+packages/shared   <-  apps/mobile (SQLite, React Native, Expo)
+                  <-  apps/server (Fastify, MongoDB, Gemini)
 ```
 
-## Navigation
+- **`packages/shared/src/domain`** is pure TypeScript: no imports from React, React Native, SQLite, Fastify, or the network. Every nutrition, yield, meal-log, planner, and shopping-list rule lives here.
+- **`packages/shared/src/schema`** defines strict Zod schemas for all 16 entities (`ENTITY_NAMES` in foreign-key order) and both Gemini payloads (`RecipeDraft`, `IngredientMacros`). TypeScript row types are inferred from these schemas.
+- **`packages/shared/src/ids/uuid.ts`** generates monotonic UUIDv7 strings using `globalThis.crypto.getRandomValues` (polyfilled on Hermes by `apps/mobile/src/polyfills/crypto.ts` using `expo-crypto`).
+- **`packages/shared/src/backup`** implements the Backup v3 codec (`parseBackup`, `serializeBackup`), legacy Flutter v1/v2 importer (`legacyToV3`), and last-write-wins merge (`mergeRows`).
 
-`AppShell` is a `NavigationBar` over an `IndexedStack` with five destinations: **Today**, **Recipes**, **Pantry**, **Plan**, **Settings**. All tabs stay mounted, which is why floating action buttons carry distinct `heroTag`s.
+## Mobile app architecture (`apps/mobile`)
 
-## Data model
+### Navigation
 
-Sixteen drift tables in `lib/core/database/tables.dart`. Foreign keys are enabled in `beforeOpen`.
+`expo-router` hosts five tabs under `app/(tabs)/_layout.tsx`, in order:
 
-| Table | Purpose |
-|-------|---------|
-| `user_profiles` | Optional body weight, protein and fat per day, meals per day, protein per meal range |
-| `day_type_target_rows` | Per day type (`training`, `rest`): kcal, carbs, fiber, water, fruit, vegetable ranges |
-| `week_schedule_entries` | Weekday 1 to 7 mapped to a day type |
-| `ingredients` | Name (unique), category, `is_fruit`, `is_vegetable`, serving size, raw kcal, protein, fat, carbs, fiber per 100 g |
-| `tools` | Cooking tools (oven, air fryer, cast iron skillet...) |
-| `recipes` | Name, kind (`proteinBase`, `carbBase`, `sauce`, `vegetable`, `complete`), expected yield factor, notes |
-| `recipe_ingredients` | Raw grams per ingredient in a recipe |
-| `recipe_steps` | Ordered steps: technique, optional temperature and minutes, optional tool |
-| `recipe_tools` | Tools a recipe needs |
-| `batch_sessions` | A cooking session and the days it covers |
-| `batch_items` | A recipe cooked in a session: raw total and **measured** cooked total |
-| `meal_logs` | One row per date and slot (1 to 3, unique), with a day type snapshot |
-| `meal_components` | What a meal contains: grams of a batch item **or** of a fresh ingredient (database CHECK enforces exactly one) |
-| `hydration_logs` | Water entries in ml |
-| `day_logs` | Per date fruit and vegetable portion counters (added in schema version 2) |
-| `app_settings` | Key-value store for app settings, active plan selection, and shopping checklist (added in schema version 3) |
+1. **Recipes** (`recipes/`) — searchable recipe book filtered by `RecipeKind`, photos, macros per serving, detail view with **Log as meal**, editor with optional AI draft generation.
+2. **Today** (`today/`) — daily targets, macro progress, 3 meal slots, protein-per-meal bars, hydration quick-add/undo, fruit and vegetable steppers.
+3. **Pantry** (`pantry/`) — batch cooking log, yield-deviation feedback, remaining stock list, batch detail.
+4. **Plan** (`plan/`) — reverse batch planner and grouped shopping checklist with text export.
+5. **Settings** (`settings/`) — targets, ingredients, tools, language override, local backup export/restore, and cloud sync/restore.
 
-On first creation the database is seeded from `NutritionPlan.exampleDefaults()` and `WeekSchedule.exampleDefaults()` (single source of truth for the numbers), plus 6 tools and 10 common ingredients.
+Stack routes outside tabs: `compose.tsx` (meal composer, accepts `?recipeId=` to prefill), `targets.tsx`, `ingredients/{index,edit}.tsx`, `tools/{index,edit}.tsx`.
 
-**Migrations.** Version 1 to 2 creates `day_logs`. Version 2 to 3 creates `app_settings`. A migration test upgrades a v1 database and checks that existing data survives and both `day_logs` and `app_settings` are created.
+### Local SQLite schema and outbox
 
-**Derived, never stored:** remaining stock of a batch item, derived carbohydrate targets, per-100 g cooked values, shopping lists, plan results.
+Sixteen entity tables in `apps/mobile/src/db/schema.ts` mirror `ENTITY_NAMES`, plus an `outbox` table and `__drizzle_migrations`. Every entity table carries:
 
-## Calculation rules
+- `id TEXT PRIMARY KEY` (UUIDv7)
+- `updated_at INTEGER NOT NULL` (epoch ms)
+- `deleted_at INTEGER NULL` (soft-delete tombstone)
 
-All of these are pure Dart under `features/*/domain` or `core/nutrition`, with unit tests.
+| Table (`snake_case` SQL / `camelCase` entity) | Purpose |
+|-----------------------------------------------|---------|
+| `user_profiles` / `userProfiles` | Optional body weight, daily protein & fat, meals per day, protein-per-meal range |
+| `day_type_targets` / `dayTypeTargets` | Per day type (`training`, `rest`): kcal, carbs, fiber, water, fruit, vegetable ranges |
+| `week_schedule` / `weekSchedule` | Weekday 1-7 mapped to a day type |
+| `ingredients` / `ingredients` | Name, category, fruit/veg flags, optional serving size, raw macros per 100 g |
+| `tools` / `tools` | Cooking tools with optional local `image_path` |
+| `recipes` / `recipes` | Name, `kind`, expected yield factor, notes, optional local `image_path`, `created_at` |
+| `recipe_ingredients` / `recipeIngredients` | Raw grams per ingredient in a recipe |
+| `recipe_steps` / `recipeSteps` | Ordered steps: technique, optional temperature, minutes, and tool |
+| `recipe_tools` / `recipeTools` | Tools used by a recipe |
+| `batch_sessions` / `batchSessions` | Cooking session and covered `YYYY-MM-DD` dates |
+| `batch_items` / `batchItems` | Cooked recipe batch: raw total and measured cooked total |
+| `meal_logs` / `mealLogs` | One active row per `(date, slot)` with day type snapshot |
+| `meal_components` / `mealComponents` | Meal line referencing a `batch_item_id` **or** fresh `ingredient_id` (DB `CHECK` enforces exactly one) |
+| `hydration_logs` / `hydrationLogs` | Water entries in ml with `logged_at` timestamp |
+| `day_logs` / `dayLogs` | Per-date fruit and vegetable portion counts |
+| `app_settings` / `appSettings` | Key-value store (`app_locale`, `active_plan_selection`, `shopping_checked_ids`) |
+| `outbox` | `(entity, id, updated_at)` primary key `(entity, id)` tracking dirty rows waiting to push |
 
-1. **Carbs from the calorie residual.** `carbs = (kcal target - protein x 4 - fat x 9) / 4`, using the midpoint of the day type's kcal range. A warning flag appears when the result is outside the configured carb range.
-2. **Protein per meal.** Target `protein per day / meals per day` (about 53.3 g). A meal's protein is compared with the configured band (50 to 55 g) and reported as below, within or above.
-3. **Cooked-yield math.** Nutrients come from **raw** ingredient weights and are spread over the **measured cooked** weight: `nutrients per cooked gram = sum(raw g x nutrient per 100 g / 100) / cooked total g`. The yield factor is `cooked / raw`.
-4. **Stock.** `remaining = cooked total - sum(meal component grams)`, computed by query. A batch item is "low" below 15% remaining and "empty" at zero.
-5. **Meal composition.** A component is either stock (clamped to what remains unless the user confirms an override) or a fresh ingredient. A helper sets the grams of a protein base so the meal protein reaches the midpoint of the per-meal band.
-6. **Daily progress.** Consumed versus target for kcal, protein, fat, carbs and fiber, plus water, fruit and vegetables. Ranges report below, within or above. Metrics with a single target (protein, fat, derived carbs) count as within at plus or minus 5%.
-7. **Reverse batch planner.** For a block of days: sum protein needs and the derived carb needs per day (training days weigh more), subtract fresh additions, pantry leftovers and fixed vegetable and sauce roles (defaults 150 g and 30 g cooked per meal), then size the protein base and carb base. When a protein base also has carbs and a carb base also has protein, the 2x2 system is solved so contributions are not double counted; negative solutions are clamped to zero and the other base is sized for its own nutrient. Cooked grams become raw through the yield factor, each recipe line is scaled proportionally and rounded **up** to 5 g.
-8. **Shopping list.** Scaled raw grams are aggregated per ingredient across recipes, grouped by category, with serving counts when a serving size is known, and exportable as a plain-text checklist.
+Partial unique indexes (`WHERE deleted_at IS NULL`) enforce uniqueness among active rows without blocking tombstones.
 
-Validation thresholds worth knowing: yield factor must be above 0 and at most 3; a measured yield more than 10% away from the recipe's yield triggers a note and an optional recipe update; an ingredient whose kcal differs more than 15% from 4P + 9F + 4C triggers a warning that does not block saving.
+**Single write path:** `write()` and `softDelete()` in `apps/mobile/src/db/outbox.ts` execute inside a transaction that upserts the entity row and its `(entity, id, updated_at)` entry in `outbox` together. All UI reads filter `deleted_at IS NULL`. Two edits to the same row collapse to one outbox entry.
 
-## State management
+**Derived, never stored:** remaining stock, derived carbs, per-100 g cooked values, shopping lists, and batch plan results.
 
-- Providers expose drift **streams** for data that changes while a screen is open (stock, a day's meals, hydration, servings, the plan).
-- Forms (recipe editor, targets, composer) load once through a one-shot provider and keep local state, so a database write never rewrites the fields while the user types.
-- The Today screen keeps a `selectedDateProvider`; the clock is injectable through `todayProvider` for tests.
-- The planner selection and the shopping checklist ticks are persisted in `app_settings` (keys `active_plan_selection` and `shopping_checked_ids`) (Milestone 1, pull request #10), so they survive app restarts and are reloaded after a backup import.
+**Photos:** `pickAndStoreImage()` copies selected photos into `<documentDirectory>/images/<uuid>.<ext>` and stores the URI in `image_path`. Photos stay on device and are not uploaded to MongoDB.
 
-**Critical drift gotcha.** drift shares watch streams by SQL text and variables. Each `customSelect(...).watch()` used as a change trigger must therefore have **distinct SQL** (for example `SELECT 1 AS watch_stock`, `watch_day`, `watch_plan`). Identical SQL makes unrelated watchers collapse into one stream and stop refreshing. This bug existed between schema work and the dashboard task and was fixed with a regression test.
+**Seed data:** `seedDatabase()` inserts generic example defaults (`exampleNutritionPlan()`, `exampleWeekSchedule()`), 10 starter ingredients, and 6 starter tools on first run. `syncSeedNames()` reversibly switches seeded names between English and Spanish only when a row still matches the other language's exact seeded name and the target name is free.
 
-## Backup subsystem
+### Reactivity and forms
 
-`features/backup` exports and imports the whole database as one versioned JSON document. See [backup-format.md](backup-format.md).
+- Screens re-query synchronously from SQLite whenever `DbProvider` notifies a DB version change (`notifyDbChange()`).
+- Forms (recipe editor, ingredient/tool editors, targets, composer, cloud settings) load once into local React state so background changes never overwrite user input.
 
-- `BackupCodec` is table-driven from drift column metadata; `backup_schema.dart` lists the tables in dependency order, and the codec throws if that list does not match `AppDatabase.allTables`.
-- Import replaces all data in one transaction and rolls back fully on any error.
-- `BackupFileGateway` abstracts the file picker, with a real implementation and a fake for tests.
+### Cloud sync and Gemini integration
 
-## Testing strategy
+- `CloudConfig` (`baseUrl`, `token`) is persisted in `expo-secure-store` (`src/cloud/config.ts`).
+- `createCloudApi()` (`src/cloud/api.ts`) calls the local backend with `Authorization: Bearer <token>`, a 3 s timeout on `GET /health`, and a 30 s timeout on push/AI requests.
+- `syncNow()` (`src/cloud/sync.ts`) pushes pending outbox rows in batches of 200 per entity in `ENTITY_NAMES` order, clears each batch only after a `2xx` response (preserving entries modified locally during flight via `updated_at <= pushed.updatedAt`), and stops on the first failure so retries are idempotent and lossless.
+- AI buttons in the recipe editor and ingredient form are enabled only when `GET /health` succeeds. Returned drafts/macros populate unsaved form state for user review; nothing is saved automatically.
 
-- **Domain code:** plain unit tests with exact numbers (training day carbs 295 g at 2,450 kcal, rest day 251.25 g, planner Monday to Wednesday needs 480 g protein and 841.25 g carbs).
-- **Data layer:** in-memory `NativeDatabase` tests for DAOs, constraints, rollback and migration.
-- **Widgets:** screens mounted over an in-memory database through helpers in `test/helpers/`.
-- Current total: 283 tests, all passing, `flutter analyze` clean (as of the snapshot date in [current-status.md](current-status.md)).
+## Backend architecture (`apps/server`)
 
-Details and gotchas for writing tests are in [development-guide.md](development-guide.md).
+Fastify server designed to run locally on the owner's PC on demand (binds to `0.0.0.0`, default port `8787`), while remaining deployable to a host unchanged.
+
+- Configuration loads from `apps/server/.env` (optional, via Node 22+ `process.loadEnvFile`) or process environment variables: `MONGODB_URI` (required), `API_TOKEN` (required), `GEMINI_API_KEY` (optional), `GEMINI_MODEL` (optional, default `gemini-2.5-flash`), `PORT` (optional, default `8787`), `HOST` (optional, default `0.0.0.0`).
+- Every route requires `Authorization: Bearer <API_TOKEN>`, compared with `timingSafeEqual` over SHA-256 digests (`401 { error: "unauthorized" }` otherwise).
+- One MongoDB collection per entity in `ENTITY_NAMES`, with `_id = row.id`.
+- Endpoints:
+  - `GET /health` -> `200 { ok: true, version }`
+  - `POST /sync/push` -> accepts `{ entity, rows }` (max 500 rows), validates every row with Zod before writing (`400 { error: "invalidRow", index, detail }` with zero writes on failure), then performs conditional last-write-wins upserts (`updatedAt < row.updatedAt` or absent).
+  - `GET /export` -> `200` Backup v3 JSON download including tombstones.
+  - `POST /ai/recipe-from-ingredients` -> validates input, calls Gemini with JSON schema, validates `RecipeDraft` and verifies every returned `ingredientId` exists in the request (`502 badModelOutput` on invalid output, `503 aiNotConfigured` when no key).
+  - `POST /ai/ingredient-macros` -> validates input, calls Gemini with JSON schema, validates per-100 g `IngredientMacros` (`>= 0`, `protein + fat + fiber <= 100`, `kcal <= 900`; `502` or `503` on failure).
+
+## Nutrition and planning rules
+
+Ported verbatim from the original Dart domain layer into `packages/shared/src/domain`:
+
+1. **Carbs from the calorie residual:** `carbs = (kcal - protein * 4 - fat * 9) / 4` using the kcal range midpoint. The configured carb range only produces a warning (rest-day default floor: 245 g, range `245..305`, giving 251.25 g derived rest carbs as `within`).
+2. **Protein per meal:** `proteinGPerDay / mealsPerDay`, compared against the configured band (50-55 g default).
+3. **Cooked-yield math:** raw ingredient nutrients spread over **measured** cooked weight; never cooked weight times raw per-100 g.
+4. **Stock remaining:** `cookedTotalG - sum(mealComponent.grams)`, computed on read; low below 15%, empty at 0.
+5. **Single-value targets:** protein, fat, and derived carbs count as `within` at plus or minus 5% (implementation assumption).
+6. **Reverse batch planner:** aggregates protein and derived carbs across the selected date range, subtracts fresh additions, leftovers, and fixed vegetable/sauce roles, solves the 2x2 system when protein and carb bases overlap, converts cooked grams to raw via yield factor, and rounds scaled ingredient lines up to 5 g.
+7. **Shopping list:** aggregates raw grams across recipes, grouped by category, with serving counts when known and plain-text export.
+
+## Theme and i18n
+
+- Dark-first tokens in `apps/mobile/src/theme/colors.ts`: `ink` `#0B0B0C`, `surface` `#161517`, `surfaceRaised` `#211F21`, `outline` `#3A3638`, `cream` `#F2E6CF`, `creamMuted` `#B9AE9A`, `inkRed` `#BF2D28`, `inkRedLight` `#E8645B`, `blossom` `#F2A0B0`, `kraft` `#C9A27A`, `error` `#FF7F73`.
+- Status colors: `within` = blossom, `below` = kraft, `above` = inkRedLight.
+- All UI strings live in `apps/mobile/src/i18n/en.json` and `es.json` (neutral Latin American Spanish), enforced by key-parity tests.
+
+## Android build configuration
+
+`apps/mobile/app.json` configures:
+
+- Package `com.antirecipes.app`, dark `userInterfaceStyle`, branding icons/splash under `apps/mobile/assets/branding/`.
+- `expo-build-properties` with `android.usesCleartextTraffic: true` so the app can reach the local HTTP backend on LAN or `10.0.2.2`.
+- Local config plugin `apps/mobile/plugins/withWindowsLongPathBuild.js` that shortens CMake staging directories and sets `-DCMAKE_OBJECT_PATH_MAX=250` on Windows so deep worktree paths build cleanly after `npx expo prebuild --clean`.

@@ -1,140 +1,129 @@
 # Development guide
 
-Practical instructions for working on anti-recipes. Commands are for Git Bash on Windows unless noted.
+Practical instructions for working on the **anti-recipes** TypeScript monorepo.
 
-## Machine setup (as installed on the owner's PC)
+## Prerequisites
 
-| Component | Location |
-|-----------|----------|
-| Flutter SDK 3.47.6 (stable) | `C:\src\flutter` (on the user `PATH`) |
-| Microsoft OpenJDK 17 | `C:\Program Files\Microsoft\jdk-17.0.20.101-hotspot` (`JAVA_HOME`) |
-| Android SDK (API 36, build-tools 36.0.0, platform-tools, emulator) | `C:\Android\Sdk` (`ANDROID_HOME`) |
-| Emulator | AVD `anti_recipes_pixel` (Pixel 7, Android 16, x86_64, Windows Hypervisor Platform acceleration) |
+| Component | Notes |
+|-----------|-------|
+| Node.js 22+ | `.nvmrc` specifies `22`; CI runs Node 22 |
+| npm 10+ | Workspaces (`packages/shared`, `apps/mobile`, `apps/server`) |
+| JDK 17 | Required for Android Gradle builds (`JAVA_HOME`) |
+| Android SDK (API 36) | `ANDROID_HOME` (e.g. `C:\Android\Sdk` on Windows) |
+| Android Emulator | AVD `anti_recipes_pixel` (Pixel 7, x86_64) |
+| MongoDB Atlas (optional) | Only needed when running `apps/server` against a real database; tests use `mongodb-memory-server` |
 
-Windows desktop builds need Visual Studio and are not set up; they are not needed.
+**Windows Git Bash path gotcha:** never pass unquoted `C:\\Android\\Sdk` (backslashes are stripped). Use forward slashes (`/c/Android/Sdk`) or quotes.
 
-On a new machine: install Flutter stable, a JDK 17, the Android command-line tools, then run `flutter doctor` and `flutter doctor --android-licenses`. Make sure the shell sees the tools:
+## Common commands
 
-```bash
-export PATH="/c/src/flutter/bin:$PATH"
-```
-
-**Path gotcha.** In Git Bash an unquoted `C:\\Android\\Sdk` loses its backslashes. A previous install wrote 5.6 GB into a stray `AndroidSdk` folder inside the project because of this. Use forward slashes (`/c/Android/Sdk`) or quote the Windows path.
-
-## Everyday commands
+From the repository root:
 
 ```bash
-flutter pub get
-dart run build_runner build -d      # regenerate drift code after changing tables or DAOs
-dart format lib test
-flutter analyze
-flutter test                        # all 283 tests
-flutter test test/features/backup   # a subset
+npm ci                              # install exact lockfile dependencies
+npm run typecheck                   # tsc --noEmit across all workspaces
+npm test                            # Vitest (shared, server) + Jest (mobile)
+npm run dev -w apps/server          # start local backend with tsx watch
 ```
 
-Generated `*.g.dart` files are committed. Regenerate and commit them with the change that required it.
-
-### Run on the emulator
+Run tests for one workspace:
 
 ```bash
-emulator -avd anti_recipes_pixel                       # start it (first boot about 1 minute)
-adb devices                                            # wait for "device"
-flutter run -d emulator-5554                           # debug run with hot reload
-# or build and install by hand:
-flutter build apk --debug
-adb install -r build/app/outputs/flutter-apk/app-debug.apk
-adb shell am start -n dev.antirecipes.anti_recipes/.MainActivity
-adb exec-out screencap -p > shot.png                   # screenshot
+npm test -w packages/shared
+npm test -w apps/server
+npm test -w apps/mobile
 ```
 
-The first debug launch shows the Flutter splash for about 15 seconds. The first Gradle build downloads a lot and takes several minutes; later builds are much faster.
+### Run the Android app
 
-## Git workflow
-
-- Branch names: `feat/<topic>`, `fix/<topic>`, `docs/<topic>`.
-- Commit messages: **Conventional Commits** (`feat(recipes): ...`, `fix(data): ...`, `docs: ...`). **Never add `Co-Authored-By` or any AI attribution.**
-- Keep a commit to one reviewable unit with its tests and docs. About 400 authored changed lines (additions plus deletions, generated files excluded) is a planning guide, not a hard cap; never delete comments, blank lines or tests to fit it.
-- Work lands in `main` through pull requests; each pull request becomes one commit (squash). Push branches when asked and open or merge a pull request only when the owner asks.
-- CI (`.github/workflows/ci.yml`) runs `flutter analyze` and `flutter test` on pull requests to `main` and on pushes to `main`. Run the same two commands locally first.
-- Mention the size in the pull request and recommend a `size:exception` note when it exceeds 400 authored lines.
-
-### Stacked branches (how the MVP landed)
-
-The MVP was a chain of stacked branches, each started from the previous one, landed in order with one pull request per branch. If you need the same pattern again, after a parent pull request is squash-merged the child's history differs, so rebase it explicitly and retarget the pull request to `main`:
+From `apps/mobile`:
 
 ```bash
-git fetch origin
-git rebase --onto origin/main <old-parent-branch> <next-branch>
-git push --force-with-lease origin <next-branch>
+npx expo run:android                # prebuild/compile and launch on emulator or device
+npx expo prebuild --platform android --no-install
 ```
 
-The MVP task branches were deleted from `origin` after their pull requests merged, so start new work from an up-to-date `main`. Use the `chained-pr` and `work-unit-commits` skills if your agent has them.
+`apps/mobile/android/` and `apps/mobile/ios/` are generated by Expo and gitignored.
 
-## Writing tests
+## Windows long-path config plugin
 
-- Put pure rules in `features/*/domain` and test them with exact numbers. Use fixed dates (2026-10-05 is a Monday).
-- Test DAOs with `AppDatabase(NativeDatabase.memory())`. Close the database in `tearDown`.
-- Widget tests use helpers in `test/helpers/` (`uiTest`, `pumpWithDb`, `enterKey`, `tapKey`, backup and plan fixtures).
+On Windows, deep repository/worktree paths can exceed CMake's default object path limits during native Android builds (Reanimated, Worklets, SQLite, etc.).
 
-Gotchas that cost hours before:
+The local Expo config plugin [`apps/mobile/plugins/withWindowsLongPathBuild.js`](../apps/mobile/plugins/withWindowsLongPathBuild.js) runs automatically during `expo prebuild` and only activates when the host OS is Windows:
 
-| Gotcha | What to do |
-|--------|------------|
-| "A Timer is still pending" after a widget test with a drift stream | Unmount **inside the test body**: `await tester.pumpWidget(const SizedBox()); await tester.pump(const Duration(milliseconds: 10));`. `addTearDown` runs too late. |
-| A test hangs forever | You awaited a drift stream (`.first`) inside `testWidgets`. Use `db.select(...).get()` or a DAO `load*` method instead. |
-| `flutter test` fails on `sqlite3.dll` | A stuck `flutter_tester.exe` holds the file. Run `taskkill //F //IM flutter_tester.exe`. |
-| "Missing definition of main" | A helper file under `test/` ends with `_test.dart`. Rename it (for example `ui_helpers.dart`). |
-| Warning about multiple databases | Tests opening two in-memory databases set `driftRuntimeOptions.dontWarnAboutMultipleDatabases = true`. |
-| Streams stop refreshing | Two `customSelect(...).watch()` use the same SQL. Give each a distinct SQL string. |
-| `StateProvider` does not exist | Riverpod 3 removed it from the main API. Use `NotifierProvider`. `Override` comes from `package:flutter_riverpod/misc.dart`. |
-| Analyzer errors inside a `.g.dart` | Part files inherit the parent library's imports. Import enums such as `DayType` and `RecipeKind` in `app_database.dart`. |
-| Generic row insert throws a cast error | Use `RawValuesInsertable<Never>`, not `<dynamic>`. |
-| `DropdownButtonFormField.value` deprecated | Use `initialValue`. |
-| `file_picker` API | In version 13 it is static (`FilePicker.pickFile()`, `FilePicker.saveFile(bytes:)`), not `FilePicker.platform`. |
+- Redirects each Android library subproject's CMake `buildStagingDirectory` to `<java.io.tmpdir>/x/<hash>`.
+- Redirects the app module's CMake `buildStagingDirectory` to `<java.io.tmpdir>/a`.
+- Adds `-DCMAKE_OBJECT_PATH_MAX=250` to the app module's CMake arguments.
+
+## Running the local backend
+
+1. Copy the template (never commit `.env`):
+
+   ```bash
+   cp apps/server/.env.example apps/server/.env
+   ```
+
+2. Set variables in `apps/server/.env`:
+   - `MONGODB_URI` (required) — Atlas connection string including database name.
+   - `API_TOKEN` (required) — shared Bearer token entered in the app under **Settings > Cloud**.
+   - `GEMINI_API_KEY` (optional) — enables `/ai/*` endpoints; returns `503` when unset.
+   - `GEMINI_MODEL` (optional) — defaults to `gemini-2.5-flash`.
+   - `PORT` (optional) — defaults to `8787`.
+
+3. Start the server:
+
+   ```bash
+   npm run dev -w apps/server
+   ```
+
+### Backend URL from mobile
+
+- **Android emulator:** `http://10.0.2.2:8787` (or `http://10.0.2.2:<PORT>` if you changed `PORT`). `10.0.2.2` routes to the host PC's `localhost` inside the Android emulator.
+- **Physical phone on home Wi-Fi:** `http://<PC-LAN-IP>:8787` (allow inbound TCP `8787` on the Private network profile in Windows Firewall).
+- **Outside home:** use Tailscale (`http://<tailscale-ip>:8787`).
+
+Full Windows firewall and Tailscale steps live in [apps/server/README.md](../apps/server/README.md).
+
+Cleartext HTTP is permitted on Android through `expo-build-properties` (`android.usesCleartextTraffic: true` in `apps/mobile/app.json`).
 
 ## Common changes, step by step
 
-### Add a table or column
+### Add or modify a table/column
 
-1. Edit `lib/core/database/tables.dart` and register the table in `AppDatabase`.
-2. Bump `schemaVersion` and add the step to `onUpgrade`.
-3. Run `dart run build_runner build -d`.
-4. Add the table to `lib/features/backup/data/backup_schema.dart` in dependency order. The codec throws if this list and `AppDatabase.allTables` disagree.
-5. Extend the rich fixture in `test/helpers/backup_fixtures.dart` so the round-trip test covers the new table.
-6. Add or extend `test/core/database/migration_test.dart` for the upgrade path.
-7. Update [architecture.md](architecture.md) and [backup-format.md](backup-format.md).
+1. Update the Zod schema and `ENTITY_NAMES` (in foreign-key order) in `packages/shared/src/schema/entities.ts`.
+2. Update `legacyToV3` in `packages/shared/src/backup/legacyImport.ts` if legacy Flutter backups need a default or mapping.
+3. Update `apps/mobile/src/db/schema.ts` and add a new entry to `MIGRATIONS` in `apps/mobile/src/db/migrations.ts`.
+4. Extend `packages/shared/test/fixtures/v3.json` and add migration / backup round-trip tests in `packages/shared` and `apps/mobile`.
+5. Update [architecture.md](architecture.md) and [backup-format.md](backup-format.md).
 
-### Add a feature
+### Add or change UI text (i18next)
 
-Create `lib/features/<name>/{domain,data,presentation}`. Put rules in `domain` (no Flutter, drift or Riverpod imports), DAOs in `data`, providers and widgets in `presentation`. Mirror the layout under `test/`.
+- Add every new key to **both** `apps/mobile/src/i18n/en.json` and `apps/mobile/src/i18n/es.json` (neutral Latin American Spanish). `apps/mobile/test/i18n.test.ts` enforces identical key sets.
+- Read strings via `useT()`; never hardcode user-visible strings in components.
+- For seeded ingredient/tool renames, keep `STARTER_INGREDIENTS`, `SEED_INGREDIENT_NAMES`, and `SEED_TOOL_NAMES` in `apps/mobile/src/db/seed.ts` aligned.
 
-### Add a stream-based screen
+### Add a pure domain rule
 
-Expose a DAO `watch*` method with its own distinct SQL, wrap it in a provider, and in widget tests use the unmount pattern above.
+Put it under `packages/shared/src/domain/` with no imports from React, React Native, SQLite, Fastify, or the network. Add exact-number Vitest tests under `packages/shared/test/domain/`.
 
-## Localization
+## Testing notes
 
-The app ships in English and Spanish with Flutter `gen_l10n`.
+- **`packages/shared`:** Vitest unit tests; fixed date `2026-10-05` is a Monday.
+- **`apps/server`:** Vitest tests spin up `mongodb-memory-server` and inject a fake `GeminiClient` via `buildApp()`.
+- **`apps/mobile`:** Jest (`jest-expo`) + React Native Testing Library. Repository and screen tests run against in-memory SQLite (`better-sqlite3`).
+- Always route writes through `write()` / `softDelete()` in `apps/mobile/src/db/outbox.ts` so the outbox stays in sync.
+- Do not commit `*.db`, `*.sqlite`, `.env`, backups, or `exports/`.
 
-- Source of truth: `lib/l10n/app_en.arb` (template). `lib/l10n/app_es.arb` must have the same keys; `test/core/l10n_arb_parity_test.dart` enforces it.
-- Use strings through `context.l10n.<key>` (`lib/core/l10n/l10n.dart`). Never hardcode user-visible text in widgets, and never put display text in `domain/` or `data/`: return a code, enum or typed reason and localize it in presentation.
-- Key names are prefixed by area (`recipes...`, `mealLog...`, `planner...`). Use ICU placeholders and `plural`/`select` instead of concatenating fragments.
-- After editing an ARB file run `flutter gen-l10n` and commit the generated files in `lib/l10n/`.
-- Widget tests that build their own `MaterialApp` need `locale: const Locale('en')`, `localizationsDelegates: AppLocalizations.localizationsDelegates` and `supportedLocales: AppLocalizations.supportedLocales`; `pumpWithDb` already does this.
-- The language override is stored in `app_settings` under `app_locale` (`lib/core/l10n/locale_provider.dart`).
-- Seeded ingredient and tool names are data, not ARB strings: when you add or rename a starter row in `app_database.dart`, add its Spanish name to `lib/core/database/seed_names.dart` (a test fails if the maps and the seed drift apart).
-- Spanish style: neutral Latin American Spanish, no regional slang.
+## Git workflow & CI
+
+- Branches: `feat/<topic>`, `fix/<topic>`, `docs/<topic>`.
+- Commits: **Conventional Commits**. Never add `Co-Authored-By` or any AI attribution.
+- CI (`.github/workflows/ci.yml`) runs on Node 22 for pushes and PRs to `main`: `npm ci`, `npm run typecheck`, `npm test`.
+- No ESLint/Prettier package is installed yet (dependencies are intentionally constrained); keep code consistent and typecheck clean.
 
 ## Quality bar before saying "done"
 
-1. `dart format lib test` produces no changes.
-2. `flutter analyze` reports no issues.
-3. `flutter test` passes.
-4. Docs updated when behavior, schema or workflow changed.
-5. No personal data in the diff (weight, real targets, backups, `*.db`).
-
-## Troubleshooting
-
-- **Emulator does not start:** run `emulator -accel-check`; it must report that WHPX is installed and usable. Virtualization must be enabled in firmware.
-- **Gradle fails after an SDK change:** check `flutter doctor -v` for the Android SDK path and accepted licenses.
-- **Google Play Services errors in `adb logcat`:** noise from the emulator image, unrelated to the app. Filter with `adb logcat -s flutter`.
+1. `npm run typecheck` passes across all workspaces.
+2. `npm test` passes across all workspaces.
+3. Docs updated when behavior, schema, or workflow changed.
+4. No `.env` files or personal data in the diff.
