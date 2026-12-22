@@ -12,6 +12,7 @@ Local HTTP backend for **anti-recipes**. Runs on your PC on demand, receives syn
 
 2. Fill in the values in `apps/server/.env`:
    - `MONGODB_URI` — MongoDB Atlas connection string including the database name (for example `mongodb+srv://user:pass@cluster.mongodb.net/anti_recipes`).
+     If startup fails with `querySrv ECONNREFUSED`, Node's DNS resolver cannot answer SRV lookups on this machine; use Atlas's "Legacy URI String" (`mongodb://host1:27017,host2:27017,host3:27017/anti-recipes?ssl=true&replicaSet=...&authSource=admin`) instead.
    - `API_TOKEN` — shared secret used as `Authorization: Bearer <API_TOKEN>` between the phone and the server.
    - `GEMINI_API_KEY` — Gemini API key (optional; AI endpoints return `503` if empty).
    - `PORT` — HTTP port to listen on (optional; defaults to `8787`).

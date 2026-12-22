@@ -12,7 +12,7 @@ export interface ServerConfig {
 
 export const DEFAULT_PORT = 8787;
 export const DEFAULT_HOST = '0.0.0.0';
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+export const DEFAULT_GEMINI_MODEL = 'gemini-helium';
 
 const DEFAULT_ENV_PATH = fileURLToPath(new URL('../.env', import.meta.url));
 

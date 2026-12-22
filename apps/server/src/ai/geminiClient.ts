@@ -10,6 +10,11 @@ export interface GoogleGenAiClientOptions {
   readonly model?: string;
 }
 
+/**
+ * Calls Gemini through the Interactions API with a JSON Schema response
+ * format. Each call is stateless and `store: false`, so prompts that carry the
+ * user's ingredient names are not retained as stored interactions.
+ */
 export class GoogleGenAiClient implements GeminiClient {
   private readonly ai: GoogleGenAI;
   private readonly model: string;
@@ -20,16 +25,18 @@ export class GoogleGenAiClient implements GeminiClient {
   }
 
   async generateJson(prompt: string, schema: object): Promise<unknown> {
-    const response = await this.ai.models.generateContent({
+    const interaction = await this.ai.interactions.create({
       model: this.model,
-      contents: prompt,
-      config: {
-        responseMimeType: 'application/json',
-        responseJsonSchema: schema,
+      input: prompt,
+      store: false,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: schema as Record<string, unknown>,
       },
     });
 
-    const text = response.text;
+    const text = interaction.output_text;
     if (!text) {
       throw new Error('Gemini returned an empty response');
     }
