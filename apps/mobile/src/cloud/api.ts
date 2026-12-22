@@ -61,10 +61,13 @@ export interface CreateCloudApiOptions {
   readonly fetch?: FetchLike;
   readonly healthTimeoutMs?: number;
   readonly requestTimeoutMs?: number;
+  readonly aiTimeoutMs?: number;
 }
 
 export const DEFAULT_HEALTH_TIMEOUT_MS = 3_000;
 export const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
+/** Gemini answers can take over a minute, so AI calls get a longer budget. */
+export const DEFAULT_AI_TIMEOUT_MS = 120_000;
 
 async function fetchWithTimeout(
   fetchImpl: FetchLike,
@@ -93,6 +96,7 @@ export function createCloudApi(
   const healthTimeoutMs = options.healthTimeoutMs ?? DEFAULT_HEALTH_TIMEOUT_MS;
   const requestTimeoutMs =
     options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
+  const aiTimeoutMs = options.aiTimeoutMs ?? DEFAULT_AI_TIMEOUT_MS;
 
   const authHeaders = (withJsonBody = false): Record<string, string> => {
     const headers: Record<string, string> = {
@@ -192,7 +196,7 @@ export function createCloudApi(
           headers: authHeaders(true),
           body: JSON.stringify(payload),
         },
-        requestTimeoutMs,
+        aiTimeoutMs,
       );
       if (res.status === 401) {
         return { ok: false, error: 'unauthorized' };

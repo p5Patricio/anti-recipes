@@ -67,7 +67,7 @@ The local Expo config plugin [`apps/mobile/plugins/withWindowsLongPathBuild.js`]
    - `MONGODB_URI` (required) — Atlas connection string including database name.
    - `API_TOKEN` (required) — shared Bearer token entered in the app under **Settings > Cloud**.
    - `GEMINI_API_KEY` (optional) — enables `/ai/*` endpoints; returns `503` when unset.
-   - `GEMINI_MODEL` (optional) — defaults to `gemini-2.5-flash`.
+   - `GEMINI_MODEL` (optional) — defaults to `gemini-helium`.
    - `PORT` (optional) — defaults to `8787`.
 
 3. Start the server:

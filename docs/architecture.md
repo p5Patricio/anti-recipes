@@ -87,7 +87,7 @@ Partial unique indexes (`WHERE deleted_at IS NULL`) enforce uniqueness among act
 ### Cloud sync and Gemini integration
 
 - `CloudConfig` (`baseUrl`, `token`) is persisted in `expo-secure-store` (`src/cloud/config.ts`).
-- `createCloudApi()` (`src/cloud/api.ts`) calls the local backend with `Authorization: Bearer <token>`, a 3 s timeout on `GET /health`, and a 30 s timeout on push/AI requests.
+- `createCloudApi()` (`src/cloud/api.ts`) calls the local backend with `Authorization: Bearer <token>`, a 3 s timeout on `GET /health`, a 30 s timeout on sync pushes, and a 120 s timeout on AI requests (Gemini answers can take over a minute).
 - `syncNow()` (`src/cloud/sync.ts`) pushes pending outbox rows in batches of 200 per entity in `ENTITY_NAMES` order, clears each batch only after a `2xx` response (preserving entries modified locally during flight via `updated_at <= pushed.updatedAt`), and stops on the first failure so retries are idempotent and lossless.
 - AI buttons in the recipe editor and ingredient form are enabled only when `GET /health` succeeds. Returned drafts/macros populate unsaved form state for user review; nothing is saved automatically.
 
@@ -95,7 +95,7 @@ Partial unique indexes (`WHERE deleted_at IS NULL`) enforce uniqueness among act
 
 Fastify server designed to run locally on the owner's PC on demand (binds to `0.0.0.0`, default port `8787`), while remaining deployable to a host unchanged.
 
-- Configuration loads from `apps/server/.env` (optional, via Node 22+ `process.loadEnvFile`) or process environment variables: `MONGODB_URI` (required), `API_TOKEN` (required), `GEMINI_API_KEY` (optional), `GEMINI_MODEL` (optional, default `gemini-2.5-flash`), `PORT` (optional, default `8787`), `HOST` (optional, default `0.0.0.0`).
+- Configuration loads from `apps/server/.env` (optional, via Node 22+ `process.loadEnvFile`) or process environment variables: `MONGODB_URI` (required), `API_TOKEN` (required), `GEMINI_API_KEY` (optional), `GEMINI_MODEL` (optional, default `gemini-helium`), `PORT` (optional, default `8787`), `HOST` (optional, default `0.0.0.0`).
 - Every route requires `Authorization: Bearer <API_TOKEN>`, compared with `timingSafeEqual` over SHA-256 digests (`401 { error: "unauthorized" }` otherwise).
 - One MongoDB collection per entity in `ENTITY_NAMES`, with `_id = row.id`.
 - Endpoints:
@@ -104,6 +104,7 @@ Fastify server designed to run locally on the owner's PC on demand (binds to `0.
   - `GET /export` -> `200` Backup v3 JSON download including tombstones.
   - `POST /ai/recipe-from-ingredients` -> validates input, calls Gemini with JSON schema, validates `RecipeDraft` and verifies every returned `ingredientId` exists in the request (`502 badModelOutput` on invalid output, `503 aiNotConfigured` when no key).
   - `POST /ai/ingredient-macros` -> validates input, calls Gemini with JSON schema, validates per-100 g `IngredientMacros` (`>= 0`, `protein + fat + fiber <= 100`, `kcal <= 900`; `502` or `503` on failure).
+- Gemini calls go through the Interactions API (`ai.interactions.create`) with `store: false` and a JSON Schema `response_format`; the legacy `generateContent` API is not used. The schema hints the model, and the shared Zod schemas remain the source of truth.
 
 ## Nutrition and planning rules
 
