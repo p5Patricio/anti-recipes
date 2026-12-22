@@ -39,7 +39,11 @@ describe('AI endpoints', () => {
           rawGrams: 400,
         },
       ],
-      steps: ['Season chicken and roast at 200C for 30 min', 'Boil rice'],
+      expectedYieldFactor: 1.4,
+      steps: [
+        { technique: 'Season chicken and roast', tempC: 200, minutes: 30 },
+        { technique: 'Boil rice', tempC: null, minutes: 18 },
+      ],
       toolNames: ['Oven', 'Pot'],
     };
 

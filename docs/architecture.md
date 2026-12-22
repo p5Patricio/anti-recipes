@@ -102,7 +102,7 @@ Fastify server designed to run locally on the owner's PC on demand (binds to `0.
   - `GET /health` -> `200 { ok: true, version }`
   - `POST /sync/push` -> accepts `{ entity, rows }` (max 500 rows), validates every row with Zod before writing (`400 { error: "invalidRow", index, detail }` with zero writes on failure), then performs conditional last-write-wins upserts (`updatedAt < row.updatedAt` or absent).
   - `GET /export` -> `200` Backup v3 JSON download including tombstones.
-  - `POST /ai/recipe-from-ingredients` -> validates input, calls Gemini with JSON schema, validates `RecipeDraft` and verifies every returned `ingredientId` exists in the request (`502 badModelOutput` on invalid output, `503 aiNotConfigured` when no key).
+  - `POST /ai/recipe-from-ingredients` -> validates input, calls Gemini with JSON schema, validates `RecipeDraft` and verifies every returned `ingredientId` exists in the request. The draft also carries `expectedYieldFactor` (cooked / raw, at most 3, the editor limit) and structured steps `{ technique, tempC, minutes }` with `null` for no temperature or duration, which the recipe editor fills in for review (`502 badModelOutput` on invalid output, `503 aiNotConfigured` when no key).
   - `POST /ai/ingredient-macros` -> validates input, calls Gemini with JSON schema, validates per-100 g `IngredientMacros` (`>= 0`, `protein + fat + fiber <= 100`, `kcal <= 900`; `502` or `503` on failure).
 - Gemini calls go through the Interactions API (`ai.interactions.create`) with `store: false` and a JSON Schema `response_format`; the legacy `generateContent` API is not used. The schema hints the model, and the shared Zod schemas remain the source of truth.
 

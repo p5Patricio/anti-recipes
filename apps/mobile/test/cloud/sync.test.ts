@@ -152,7 +152,8 @@ describe('cloud API client', () => {
       kind: 'complete',
       servings: 4,
       ingredients: [{ ingredientId: 'ing-1', rawGrams: 500 }],
-      steps: ['Cook chicken'],
+      expectedYieldFactor: 0.75,
+      steps: [{ technique: 'Cook chicken', tempC: null, minutes: 12 }],
       toolNames: ['Skillet'],
     };
 

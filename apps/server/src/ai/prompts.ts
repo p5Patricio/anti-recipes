@@ -1,4 +1,5 @@
 import {
+  MAX_RECIPE_YIELD_FACTOR,
   RECIPE_KINDS,
   type IngredientMacrosRequest,
   type RecipeFromIngredientsRequest,
@@ -7,7 +8,15 @@ import {
 export const RECIPE_DRAFT_JSON_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['name', 'kind', 'servings', 'ingredients', 'steps', 'toolNames'],
+  required: [
+    'name',
+    'kind',
+    'servings',
+    'ingredients',
+    'expectedYieldFactor',
+    'steps',
+    'toolNames',
+  ],
   properties: {
     name: { type: 'string', minLength: 1 },
     kind: { type: 'string', enum: [...RECIPE_KINDS] },
@@ -25,10 +34,24 @@ export const RECIPE_DRAFT_JSON_SCHEMA = {
         },
       },
     },
+    expectedYieldFactor: {
+      type: 'number',
+      exclusiveMinimum: 0,
+      maximum: MAX_RECIPE_YIELD_FACTOR,
+    },
     steps: {
       type: 'array',
       minItems: 1,
-      items: { type: 'string', minLength: 1 },
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['technique', 'tempC', 'minutes'],
+        properties: {
+          technique: { type: 'string', minLength: 1 },
+          tempC: { type: ['integer', 'null'] },
+          minutes: { type: ['integer', 'null'], minimum: 0 },
+        },
+      },
     },
     toolNames: {
       type: 'array',
@@ -68,6 +91,8 @@ export function buildRecipeFromIngredientsPrompt(
     `Choose "kind" from: ${RECIPE_KINDS.join(', ')}.`,
     'Every item in "ingredients" MUST use an exact "id" from the list as "ingredientId" and a positive raw weight in grams ("rawGrams").',
     'Never invent ingredient ids that are not listed below.',
+    `Set "expectedYieldFactor" to the expected cooked weight divided by the total raw weight (meat shrinks to about 0.75, rice and pasta absorb water to about 2.5), between 0 and ${MAX_RECIPE_YIELD_FACTOR}.`,
+    'For each step, put the instruction in "technique", the cooking temperature in whole degrees Celsius in "tempC", and the duration in whole minutes in "minutes"; use null when a step has no temperature or no duration.',
     'Available ingredients:',
     ingredientLines,
   ].join('\n');

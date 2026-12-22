@@ -11,7 +11,7 @@ The Flutter/Dart app has been replaced by an npm workspaces monorepo (`packages/
 | `git ls-files '*.dart'` | `0` files | Yes, 2026-12-20 |
 | `npm ci --dry-run` | `up to date in 7s` (lockfile valid) | Yes, 2026-12-20 |
 | `npm run typecheck` | Clean across all 3 workspaces | Yes, 2026-12-20 |
-| `npm test` | **274 tests passing** (144 shared, 24 server, 106 mobile) | Yes, 2026-12-22 |
+| `npm test` | **276 tests passing** (145 shared, 25 server, 106 mobile) | Yes, 2026-12-22 |
 | `npx expo run:android` (`anti_recipes_pixel`) | `BUILD SUCCESSFUL in 3m 15s`; APK installed; Metro bundled 1845 modules in 1852 ms | Yes, 2026-12-20 |
 | Emulator core flow (recipe -> meal -> Today) | Passed | Yes, 2026-12-20 |
 | Emulator local backup export & merge restore | Passed (`41 rows` exported via share sheet; `0 rows changed` on re-import) | Yes, 2026-12-20 |

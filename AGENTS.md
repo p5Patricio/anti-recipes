@@ -8,7 +8,7 @@ A local-first **React Native (Expo, Android)** recipe book and modular batch-coo
 
 ## Status in one paragraph
 
-The React Native rewrite replaced the Flutter/Dart app entirely (`packages/shared`, `apps/mobile`, `apps/server`). All 14 rewrite tasks are implemented: pure TypeScript domain math, UUIDv7 IDs, Zod schemas, Backup v3 codec with legacy Flutter v1/v2 import, Fastify backend with Bearer auth, sync push, full export and Gemini endpoints, Expo Router 5-tab app (Recipes, Today, Pantry, Plan, Settings), SQLite/Drizzle storage with transactional outbox, English/Spanish i18next localization, dark-first duck branding, and Node 22 GitHub Actions CI. **274 tests pass** (144 shared, 24 server, 106 mobile) and `npm run typecheck` is clean across all workspaces. Details: [docs/current-status.md](docs/current-status.md).
+The React Native rewrite replaced the Flutter/Dart app entirely (`packages/shared`, `apps/mobile`, `apps/server`). All 14 rewrite tasks are implemented: pure TypeScript domain math, UUIDv7 IDs, Zod schemas, Backup v3 codec with legacy Flutter v1/v2 import, Fastify backend with Bearer auth, sync push, full export and Gemini endpoints, Expo Router 5-tab app (Recipes, Today, Pantry, Plan, Settings), SQLite/Drizzle storage with transactional outbox, English/Spanish i18next localization, dark-first duck branding, and Node 22 GitHub Actions CI. **276 tests pass** (145 shared, 25 server, 106 mobile) and `npm run typecheck` is clean across all workspaces. Details: [docs/current-status.md](docs/current-status.md).
 
 ## Document map
 
@@ -71,10 +71,10 @@ Never commit body weight, real nutrition targets, meal history, backups, `*.db`,
 
 ## Testing
 
-274 tests total:
+276 tests total:
 
-- `packages/shared` (Vitest): 16 files, 144 tests — domain math, UUIDv7, schemas, Backup v3, legacy import, merge.
-- `apps/server` (Vitest + `mongodb-memory-server` + fake Gemini): 5 files, 24 tests — auth, sync push, export, AI endpoints, Gemini Interactions client.
+- `packages/shared` (Vitest): 16 files, 145 tests — domain math, UUIDv7, schemas, Backup v3, legacy import, merge.
+- `apps/server` (Vitest + `mongodb-memory-server` + fake Gemini): 6 files, 25 tests — auth, sync push, export, AI endpoints and prompt contract, Gemini Interactions client.
 - `apps/mobile` (Jest `jest-expo` + RNTL + in-memory `better-sqlite3`): 21 suites, 106 tests — i18n parity, tabs, DB/outbox/backup/seed, screens, cloud sync.
 
 Fixed date in tests: `2026-10-05` is a Monday.
