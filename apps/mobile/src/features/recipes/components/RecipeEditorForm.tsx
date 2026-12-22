@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import {
+  MAX_RECIPE_YIELD_FACTOR,
   RECIPE_KINDS,
   newId,
   recipeNutrition,
@@ -49,7 +50,7 @@ import { IngredientPickerModal } from './IngredientPickerModal';
 import { RecipeSummaryCard } from './RecipeSummaryCard';
 import { StepEditorCard, type StepDraftState } from './StepEditorCard';
 
-const MAX_YIELD_FACTOR = 3;
+const MAX_YIELD_FACTOR = MAX_RECIPE_YIELD_FACTOR;
 
 interface LineState {
   readonly ingredient: IngredientRow;
@@ -347,15 +348,16 @@ export function RecipeEditorForm({
       // Open the draft unsaved in the editor for user review.
       setName(draft.name);
       setKind(draft.kind);
+      setYieldText(formatNumber(draft.expectedYieldFactor));
       if (nextLines.length > 0) {
         setLines(nextLines);
       }
       setSteps(
-        draft.steps.map((stepText) => ({
+        draft.steps.map((step) => ({
           key: newId(),
-          technique: stepText,
-          tempC: '',
-          minutes: '',
+          technique: step.technique,
+          tempC: step.tempC === null ? '' : String(step.tempC),
+          minutes: step.minutes === null ? '' : String(step.minutes),
           toolId: null,
         })),
       );

@@ -13,13 +13,31 @@ export const recipeDraftIngredientSchema = z
 
 export type RecipeDraftIngredient = z.infer<typeof recipeDraftIngredientSchema>;
 
+/** Largest cooked/raw yield factor the recipe editor accepts. */
+export const MAX_RECIPE_YIELD_FACTOR = 3;
+
+export const recipeDraftStepSchema = z
+  .object({
+    technique: z.string().trim().min(1),
+    tempC: z.number().int().nullable(),
+    minutes: z.number().int().nonnegative().nullable(),
+  })
+  .strict();
+
+export type RecipeDraftStep = z.infer<typeof recipeDraftStepSchema>;
+
 export const recipeDraftSchema = z
   .object({
     name: z.string().trim().min(1),
     kind: recipeKindSchema,
     servings: z.number().int().min(1),
     ingredients: z.array(recipeDraftIngredientSchema).min(1),
-    steps: z.array(z.string().trim().min(1)).min(1),
+    expectedYieldFactor: z
+      .number()
+      .finite()
+      .positive()
+      .max(MAX_RECIPE_YIELD_FACTOR),
+    steps: z.array(recipeDraftStepSchema).min(1),
     toolNames: z.array(z.string().trim().min(1)),
   })
   .strict();

@@ -11,7 +11,11 @@ describe('AI schemas', () => {
       kind: 'proteinBase',
       servings: 4,
       ingredients: [{ ingredientId: 'ing-1', rawGrams: 500 }],
-      steps: ['Roast at 200C for 30 min'],
+      expectedYieldFactor: 0.75,
+      steps: [
+        { technique: 'Roast the chicken', tempC: 200, minutes: 30 },
+        { technique: 'Rest before slicing', tempC: null, minutes: null },
+      ],
       toolNames: ['Oven'],
     };
     expect(recipeDraftSchema.safeParse(valid).success).toBe(true);
@@ -38,6 +42,51 @@ describe('AI schemas', () => {
     ).toBe(false);
     expect(
       recipeDraftSchema.safeParse({ ...valid, servings: 0.5 }).success,
+    ).toBe(false);
+  });
+
+  it('requires a yield factor within the editor range and structured steps', () => {
+    const valid = {
+      name: 'Garlic chicken',
+      kind: 'proteinBase',
+      servings: 4,
+      ingredients: [{ ingredientId: 'ing-1', rawGrams: 500 }],
+      expectedYieldFactor: 0.75,
+      steps: [{ technique: 'Roast', tempC: 200, minutes: 30 }],
+      toolNames: ['Oven'],
+    };
+    const { expectedYieldFactor: _omit, ...withoutYield } = valid;
+    expect(recipeDraftSchema.safeParse(withoutYield).success).toBe(false);
+    expect(
+      recipeDraftSchema.safeParse({ ...valid, expectedYieldFactor: 0 }).success,
+    ).toBe(false);
+    expect(
+      recipeDraftSchema.safeParse({ ...valid, expectedYieldFactor: 3 }).success,
+    ).toBe(true);
+    expect(
+      recipeDraftSchema.safeParse({ ...valid, expectedYieldFactor: 3.1 })
+        .success,
+    ).toBe(false);
+    expect(
+      recipeDraftSchema.safeParse({ ...valid, steps: ['Roast'] }).success,
+    ).toBe(false);
+    expect(
+      recipeDraftSchema.safeParse({
+        ...valid,
+        steps: [{ technique: 'Roast', tempC: 200, minutes: -5 }],
+      }).success,
+    ).toBe(false);
+    expect(
+      recipeDraftSchema.safeParse({
+        ...valid,
+        steps: [{ technique: 'Roast', tempC: 180.5, minutes: 30 }],
+      }).success,
+    ).toBe(false);
+    expect(
+      recipeDraftSchema.safeParse({
+        ...valid,
+        steps: [{ technique: ' ', tempC: null, minutes: null }],
+      }).success,
     ).toBe(false);
   });
 

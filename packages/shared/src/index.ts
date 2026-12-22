@@ -206,5 +206,8 @@ export {
   type IngredientMacrosRequest,
   type RecipeDraft,
   type RecipeDraftIngredient,
+  type RecipeDraftStep,
+  MAX_RECIPE_YIELD_FACTOR,
+  recipeDraftStepSchema,
   type RecipeFromIngredientsRequest,
 } from './schema/ai';

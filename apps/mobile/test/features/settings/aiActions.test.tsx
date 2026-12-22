@@ -184,7 +184,11 @@ describe('Gemini AI actions in RecipeEditorForm and IngredientForm', () => {
           { ingredientId: chicken.id, rawGrams: 600 },
           { ingredientId: rice.id, rawGrams: 300 },
         ],
-        steps: ['Season chicken and roast', 'Cook white rice'],
+        expectedYieldFactor: 1.4,
+        steps: [
+          { technique: 'Season chicken and roast', tempC: 200, minutes: 30 },
+          { technique: 'Cook white rice', tempC: null, minutes: null },
+        ],
         toolNames: ['Oven', 'Rice cooker'],
       });
     };
@@ -219,6 +223,14 @@ describe('Gemini AI actions in RecipeEditorForm and IngredientForm', () => {
       screen.getByTestId(`line-grams-${chicken.id}`).props.value,
     ).toBe('600');
     expect(screen.getByTestId(`line-grams-${rice.id}`).props.value).toBe('300');
+    expect(screen.getByTestId('recipe-yield').props.value).toBe('1.4');
+    expect(screen.getByTestId('step-technique-0').props.value).toBe(
+      'Season chicken and roast',
+    );
+    expect(screen.getByTestId('step-temp-0').props.value).toBe('200');
+    expect(screen.getByTestId('step-minutes-0').props.value).toBe('30');
+    expect(screen.getByTestId('step-temp-1').props.value).toBe('');
+    expect(screen.getByTestId('step-minutes-1').props.value).toBe('');
     // Unsaved until user taps save
     expect(onSaved).not.toHaveBeenCalled();
     expect(listRecipes(handle.db)).toHaveLength(0);
