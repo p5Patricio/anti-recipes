@@ -8,7 +8,7 @@ A local-first **React Native (Expo, Android)** recipe book and modular batch-coo
 
 ## Status in one paragraph
 
-The React Native rewrite replaced the Flutter/Dart app entirely (`packages/shared`, `apps/mobile`, `apps/server`). All 14 rewrite tasks are implemented: pure TypeScript domain math, UUIDv7 IDs, Zod schemas, Backup v3 codec with legacy Flutter v1/v2 import, Fastify backend with Bearer auth, sync push, full export and Gemini endpoints, Expo Router 5-tab app (Recipes, Today, Pantry, Plan, Settings), SQLite/Drizzle storage with transactional outbox, English/Spanish i18next localization, dark-first duck branding, and Node 22 GitHub Actions CI. **276 tests pass** (145 shared, 25 server, 106 mobile) and `npm run typecheck` is clean across all workspaces. Details: [docs/current-status.md](docs/current-status.md).
+The React Native rewrite replaced the Flutter/Dart app entirely (`packages/shared`, `apps/mobile`, `apps/server`). All 14 rewrite tasks are implemented: pure TypeScript domain math, UUIDv7 IDs, Zod schemas, Backup v3 codec with legacy Flutter v1/v2 import, Fastify backend with Bearer auth, sync push, full export and Gemini endpoints, Expo Router 5-tab app (Recipes, Today, Pantry, Plan, Settings), SQLite/Drizzle storage with transactional outbox, English/Spanish i18next localization, dark-first duck branding, and Node 22 GitHub Actions CI. **301 tests pass** (147 shared, 29 server, 125 mobile) and `npm run typecheck` is clean across all workspaces. Details: [docs/current-status.md](docs/current-status.md).
 
 ## Document map
 
@@ -71,11 +71,11 @@ Never commit body weight, real nutrition targets, meal history, backups, `*.db`,
 
 ## Testing
 
-276 tests total:
+301 tests total:
 
-- `packages/shared` (Vitest): 16 files, 145 tests — domain math, UUIDv7, schemas, Backup v3, legacy import, merge.
-- `apps/server` (Vitest + `mongodb-memory-server` + fake Gemini): 6 files, 25 tests — auth, sync push, export, AI endpoints and prompt contract, Gemini Interactions client.
-- `apps/mobile` (Jest `jest-expo` + RNTL + in-memory `better-sqlite3`): 21 suites, 106 tests — i18n parity, tabs, DB/outbox/backup/seed, screens, cloud sync.
+- `packages/shared` (Vitest): 16 files, 147 tests — domain math, UUIDv7, schemas, Backup v3, legacy import, merge.
+- `apps/server` (Vitest + `mongodb-memory-server` + fake Gemini): 6 files, 29 tests — auth, sync push, export, AI endpoints and prompt contract, Gemini Interactions client.
+- `apps/mobile` (Jest `jest-expo` + RNTL + in-memory `better-sqlite3`): 22 suites, 125 tests — i18n parity, tabs, DB/outbox/backup/seed, screens, cloud sync.
 
 Fixed date in tests: `2026-10-05` is a Monday.
 
@@ -101,6 +101,8 @@ Fixed date in tests: `2026-10-05` is a Monday.
 - **No ESLint/Prettier configured yet:** CI runs `typecheck` and `test` only. Do not add linter packages without asking.
 - **Local backend & Gemini:** `apps/server` requires `MONGODB_URI` and `API_TOKEN`; without `GEMINI_API_KEY`, `/ai/*` returns `503 aiNotConfigured`.
 - **Photos stay on device:** `imagePath` URIs are not uploaded to MongoDB.
+- **React Compiler and locale:** components must read the language through `useLocale()` (or `useT()`), never the imported `i18n.language`; the compiler memoizes the global and dates stay in the old language. Jest runs without the compiler, so this needs an emulator check.
+- **AI contract:** the AI request/response schemas are `.strict()`; ship `apps/server` and `apps/mobile` together when they change.
 - **Not done yet:** first-run onboarding, light theme, release build/signing, hosted backend deployment, cloud photo storage, automatic background sync.
 
 ## Review workflow used in this repo

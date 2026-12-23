@@ -33,7 +33,7 @@ packages/shared   <-  apps/mobile (SQLite, React Native, Expo)
 
 `expo-router` hosts five tabs under `app/(tabs)/_layout.tsx`, in order:
 
-1. **Recipes** (`recipes/`) — searchable recipe book filtered by `RecipeKind`, photos, macros per serving, detail view with **Log as meal**, editor with optional AI draft generation.
+1. **Recipes** (`recipes/`) — searchable recipe book filtered by `RecipeKind`, photos, macros per serving, detail view with **Log as meal** (prefills one meal-sized portion: raw lines scaled so protein reaches the protein-per-meal midpoint, capped at the full batch; recipes without protein are split by meals per day; saving returns to Today), editor with optional AI draft generation.
 2. **Today** (`today/`) — daily targets, macro progress, 3 meal slots, protein-per-meal bars, hydration quick-add/undo, fruit and vegetable steppers.
 3. **Pantry** (`pantry/`) — batch cooking log, yield-deviation feedback, remaining stock list, batch detail.
 4. **Plan** (`plan/`) — reverse batch planner and grouped shopping checklist with text export.
@@ -66,7 +66,7 @@ Sixteen entity tables in `apps/mobile/src/db/schema.ts` mirror `ENTITY_NAMES`, p
 | `meal_components` / `mealComponents` | Meal line referencing a `batch_item_id` **or** fresh `ingredient_id` (DB `CHECK` enforces exactly one) |
 | `hydration_logs` / `hydrationLogs` | Water entries in ml with `logged_at` timestamp |
 | `day_logs` / `dayLogs` | Per-date fruit and vegetable portion counts |
-| `app_settings` / `appSettings` | Key-value store (`app_locale`, `active_plan_selection`, `shopping_checked_ids`) |
+| `app_settings` / `appSettings` | Key-value store (`app_locale`, `active_plan_selection` (a stored start date in the past loads as today), `shopping_checked_ids`) |
 | `outbox` | `(entity, id, updated_at)` primary key `(entity, id)` tracking dirty rows waiting to push |
 
 Partial unique indexes (`WHERE deleted_at IS NULL`) enforce uniqueness among active rows without blocking tombstones.
@@ -102,8 +102,9 @@ Fastify server designed to run locally on the owner's PC on demand (binds to `0.
   - `GET /health` -> `200 { ok: true, version }`
   - `POST /sync/push` -> accepts `{ entity, rows }` (max 500 rows), validates every row with Zod before writing (`400 { error: "invalidRow", index, detail }` with zero writes on failure), then performs conditional last-write-wins upserts (`updatedAt < row.updatedAt` or absent).
   - `GET /export` -> `200` Backup v3 JSON download including tombstones.
-  - `POST /ai/recipe-from-ingredients` -> validates input, calls Gemini with JSON schema, validates `RecipeDraft` and verifies every returned `ingredientId` exists in the request. The draft also carries `expectedYieldFactor` (cooked / raw, at most 3, the editor limit) and structured steps `{ technique, tempC, minutes }` with `null` for no temperature or duration, which the recipe editor fills in for review (`502 badModelOutput` on invalid output, `503 aiNotConfigured` when no key).
-  - `POST /ai/ingredient-macros` -> validates input, calls Gemini with JSON schema, validates per-100 g `IngredientMacros` (`>= 0`, `protein + fat + fiber <= 100`, `kcal <= 900`; `502` or `503` on failure).
+  - `POST /ai/recipe-from-ingredients` -> validates input (optionally with `toolNames`, the existing tool catalog, which the prompt tells Gemini to reuse verbatim), calls Gemini with JSON schema, validates `RecipeDraft` and verifies every returned `ingredientId` exists in the request. The draft also carries `expectedYieldFactor` (cooked / raw, at most 3, the editor limit) and structured steps `{ technique, tempC, minutes }` with `null` for no temperature or duration, which the recipe editor fills in for review (`502 badModelOutput` on invalid output, `503 aiNotConfigured` when no key).
+  - `POST /ai/ingredient-macros` -> validates input, calls Gemini with JSON schema, validates per-100 g `IngredientMacros` (`>= 0`, `protein + fat + fiber <= 100`, `kcal <= 900`) plus an ingredient `category` (`protein`, `carb`, `vegetable`, `fruit`, `fat`, `other`) that the form applies only while the category is still `other` (`502` or `503` on failure).
+- The mobile app matches AI tool names against the catalog with a normalized comparison (case, accents, apostrophes, possessive "'s", hyphens and spacing are ignored) before creating new tools.
 - Gemini calls go through the Interactions API (`ai.interactions.create`) with `store: false` and a JSON Schema `response_format`; the legacy `generateContent` API is not used. The schema hints the model, and the shared Zod schemas remain the source of truth.
 
 ## Nutrition and planning rules

@@ -11,7 +11,7 @@ The Flutter/Dart app has been replaced by an npm workspaces monorepo (`packages/
 | `git ls-files '*.dart'` | `0` files | Yes, 2026-12-20 |
 | `npm ci --dry-run` | `up to date in 7s` (lockfile valid) | Yes, 2026-12-20 |
 | `npm run typecheck` | Clean across all 3 workspaces | Yes, 2026-12-20 |
-| `npm test` | **276 tests passing** (145 shared, 25 server, 106 mobile) | Yes, 2026-12-22 |
+| `npm test` | **301 tests passing** (147 shared, 29 server, 125 mobile) | Yes, 2026-12-23 |
 | `npx expo run:android` (`anti_recipes_pixel`) | `BUILD SUCCESSFUL in 3m 15s`; APK installed; Metro bundled 1845 modules in 1852 ms | Yes, 2026-12-20 |
 | Emulator core flow (recipe -> meal -> Today) | Passed | Yes, 2026-12-20 |
 | Emulator local backup export & merge restore | Passed (`41 rows` exported via share sheet; `0 rows changed` on re-import) | Yes, 2026-12-20 |
@@ -48,7 +48,7 @@ The Flutter/Dart app has been replaced by an npm workspaces monorepo (`packages/
 1. **Rest-day carb floor:** default rest range is `245..305 g` (owner-confirmed 2026-11-26, "for now") so derived rest carbs (`251.25 g`) evaluate `within`.
 2. **Single-value target tolerance:** plus or minus 5% is an implementation assumption, not an owner decision.
 3. **No ESLint/Prettier configured yet:** CI runs `typecheck` and `test` only.
-4. **Jest worker teardown warning:** `npm test -w apps/mobile` passes all 106 tests but logs `A worker process has failed to exit gracefully and has been force exited`.
+4. **Jest worker teardown warning:** `npm test -w apps/mobile` passes all 125 tests but logs `A worker process has failed to exit gracefully and has been force exited`.
 5. **Photos stay on device:** `imagePath` URIs are not uploaded to MongoDB.
 6. **Backups are unencrypted plaintext JSON.**
 7. **Not done yet:** first-run onboarding, light theme, release build/signing, hosted backend deployment, cloud photo storage, automatic background sync.

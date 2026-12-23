@@ -72,5 +72,5 @@ Every endpoint requires `Authorization: Bearer <API_TOKEN>`:
 - `GET /health` — returns `{ "ok": true, "version": "0.1.0" }`.
 - `POST /sync/push` — accepts `{ "entity": "<EntityName>", "rows": [...] }` (up to 500 rows), validates every row before writing, and performs last-write-wins upserts by `updatedAt`.
 - `GET /export` — returns the entire database (including tombstones) as a Backup v3 JSON download.
-- `POST /ai/recipe-from-ingredients` — accepts `{ "locale": "en"|"es", "ingredients": [{ "id", "name" }] }` and returns a validated `RecipeDraft` from Gemini (`502` on invalid model output, `503` if `GEMINI_API_KEY` is unset).
-- `POST /ai/ingredient-macros` — accepts `{ "locale": "en"|"es", "name": "..." }` and returns validated per-100 g `IngredientMacros` from Gemini (`502` on invalid model output, `503` if `GEMINI_API_KEY` is unset).
+- `POST /ai/recipe-from-ingredients` — accepts `{ "locale": "en"|"es", "ingredients": [{ "id", "name" }], "toolNames"?: ["..."] }` and returns a validated `RecipeDraft` from Gemini (`502` on invalid model output, `503` if `GEMINI_API_KEY` is unset).
+- `POST /ai/ingredient-macros` — accepts `{ "locale": "en"|"es", "name": "..." }` and returns validated per-100 g `IngredientMacros` plus a suggested `category` from Gemini (`502` on invalid model output, `503` if `GEMINI_API_KEY` is unset).
