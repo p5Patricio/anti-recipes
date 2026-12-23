@@ -118,7 +118,17 @@ export function IngredientForm({
         setErrorBanner(aiErrorMessage(result.error));
         return;
       }
-      const { kcal: k, protein: p, fat: f, fiber: fi } = result.data;
+      const {
+        kcal: k,
+        protein: p,
+        fat: f,
+        fiber: fi,
+        category: suggested,
+      } = result.data;
+      if (suggested) {
+        // Never override a category the user already chose.
+        setCategory((current) => (current === 'other' ? suggested : current));
+      }
       const derivedCarbs = Math.max(0, deriveCarbs(k, p, f));
       setKcal(formatNumber(k));
       setProtein(formatNumber(p));

@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { StockItem } from '../../../db';
 import { Card } from '../../../components/ui';
-import { i18n, useT } from '../../../i18n';
+import { useLocale, useT } from '../../../i18n';
 import { formatShortDate } from '../../../lib/format';
 import { colors } from '../../../theme/colors';
 import { radius, spacing, typography } from '../../../theme/theme';
@@ -19,7 +19,7 @@ export function LeftoversSection({
   onToggle,
 }: LeftoversSectionProps) {
   const t = useT();
-  const locale = i18n.language || 'en';
+  const locale = useLocale();
 
   return (
     <Card style={styles.card}>

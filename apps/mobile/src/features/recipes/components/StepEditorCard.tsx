@@ -79,6 +79,7 @@ export function StepEditorCard({
         value={step.technique}
         onChangeText={(technique) => onChange({ technique })}
         errorText={techniqueError}
+        multiline
       />
 
       <View style={styles.row}>

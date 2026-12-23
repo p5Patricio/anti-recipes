@@ -1,4 +1,5 @@
 import {
+  INGREDIENT_CATEGORIES,
   recipeNutrition,
   type Nutrients,
   type RawIngredient,
@@ -8,14 +9,7 @@ import {
 import type { TFunction } from 'i18next';
 import type { RecipeLine, RecipeRow } from '../../db';
 
-export const INGREDIENT_CATEGORIES = [
-  'protein',
-  'carb',
-  'vegetable',
-  'fruit',
-  'fat',
-  'other',
-] as const;
+export { INGREDIENT_CATEGORIES };
 
 export function recipeKindLabel(t: TFunction, kind: RecipeKind): string {
   switch (kind) {

@@ -28,7 +28,7 @@ import {
   ScreenContainer,
   ScreenHeader,
 } from '../../../src/components/ui';
-import { i18n, useT } from '../../../src/i18n';
+import { useT, useLocale } from '../../../src/i18n';
 import { formatIsoDate } from '../../../src/lib/format';
 import { DayHeader } from '../../../src/features/today/components/DayHeader';
 import { MacroSummaryCard } from '../../../src/features/today/components/MacroSummaryCard';
@@ -47,7 +47,7 @@ export default function TodayTabScreen() {
   const today = useToday();
   const router = useRouter();
   const t = useT();
-  const locale = i18n.language || 'en';
+  const locale = useLocale();
 
   const [selectedDate, setSelectedDate] = useState<IsoDateString>(today);
   const [customMlOpen, setCustomMlOpen] = useState(false);

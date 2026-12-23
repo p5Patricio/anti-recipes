@@ -110,4 +110,13 @@ export function useT() {
   return t;
 }
 
+/**
+ * Active language code for date formatting. Read it through this hook: the
+ * React Compiler treats the global `i18n.language` as non-reactive.
+ */
+export function useLocale(): string {
+  const { i18n: active } = useTranslation();
+  return active.language || 'en';
+}
+
 export { i18n };

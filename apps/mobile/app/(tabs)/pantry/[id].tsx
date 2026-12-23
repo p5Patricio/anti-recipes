@@ -18,7 +18,7 @@ import {
   ScreenContainer,
   ScreenHeader,
 } from '../../../src/components/ui';
-import { i18n, useT } from '../../../src/i18n';
+import { useT, useLocale } from '../../../src/i18n';
 import { formatIsoDate } from '../../../src/lib/format';
 import { macroLineText } from '../../../src/features/recipes/labels';
 import { colors } from '../../../src/theme/colors';
@@ -31,7 +31,7 @@ export default function BatchItemDetailScreen() {
   const dbVersion = useDbVersion();
   const router = useRouter();
   const t = useT();
-  const locale = i18n.language || 'en';
+  const locale = useLocale();
   const params = useLocalSearchParams<{ id?: string }>();
   const batchItemId = typeof params.id === 'string' ? params.id : '';
 

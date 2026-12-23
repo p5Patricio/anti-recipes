@@ -5,8 +5,10 @@ import { I18nextProvider } from 'react-i18next';
 import { deriveCarbs } from '@anti-recipes/shared';
 import { i18n, setLocaleOverride } from '../../../src/i18n';
 import {
+  addTool,
   listIngredients,
   listRecipes,
+  listTools,
   seedDatabase,
 } from '../../../src/db';
 import { DatabaseProvider } from '../../../src/db/context';
@@ -256,4 +258,98 @@ describe('Gemini AI actions in RecipeEditorForm and IngredientForm', () => {
       expect(screen.getByText(/GEMINI_API_KEY/i)).toBeTruthy();
     });
   });
+
+  it('reuses an existing tool for a near-duplicate AI tool name', async () => {
+    const chicken = listIngredients(handle.db).find(
+      (i) => i.name === 'Chicken breast',
+    )!;
+    const knifeId =
+      listTools(handle.db).find((tool) => tool.name === 'Chef knife')?.id ??
+      addTool(handle.db, 'Chef knife');
+    const bodies: { toolNames?: string[] }[] = [];
+    const fakeFetch: FetchLike = async (url, init) => {
+      if (url.endsWith('/health')) {
+        return jsonResponse(200, { ok: true, version: '0.1.0' });
+      }
+      bodies.push(JSON.parse(String(init?.body)));
+      return jsonResponse(200, {
+        name: 'Sliced chicken',
+        kind: 'proteinBase',
+        servings: 2,
+        ingredients: [{ ingredientId: chicken.id, rawGrams: 300 }],
+        expectedYieldFactor: 0.75,
+        steps: [{ technique: 'Slice', tempC: null, minutes: null }],
+        toolNames: ["Chef's knife", 'Immersion circulator'],
+      });
+    };
+
+    await render(
+      wrap(
+        <RecipeEditorForm initial={null} onSaved={jest.fn()} />,
+        fakeFetch,
+      ),
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByTestId('ai-generate-recipe').props.accessibilityState
+          ?.disabled,
+      ).toBe(false);
+    });
+    await fireEvent.press(screen.getByTestId('ai-generate-recipe'));
+    await fireEvent.press(screen.getByTestId(`ai-pick-${chicken.id}`));
+    await fireEvent.press(screen.getByTestId('ai-confirm-generate'));
+
+    await waitFor(() => {
+      expect(screen.getByText('Immersion circulator')).toBeTruthy();
+    });
+    expect(
+      screen.getByTestId(`tool-chip-${knifeId}`).props.accessibilityState
+        ?.selected,
+    ).toBe(true);
+    expect(screen.queryByText("Chef's knife")).toBeNull();
+    expect(bodies[0].toolNames).toContain('Chef knife');
+  });
+
+  it.each([
+    ['other', 'protein'],
+    ['carb', 'carb'],
+  ])(
+    'applies the AI category only while it is %s',
+    async (startCategory, expected) => {
+      const fakeFetch: FetchLike = async (url) =>
+        url.endsWith('/health')
+          ? jsonResponse(200, { ok: true, version: '0.1.0' })
+          : jsonResponse(200, {
+              kcal: 350,
+              protein: 24,
+              fat: 2,
+              fiber: 10,
+              category: 'protein',
+            });
+      await render(
+        wrap(<IngredientForm initial={null} onSaved={jest.fn()} />, fakeFetch),
+      );
+      await fireEvent.press(
+        screen.getByTestId(`category-option-${startCategory}`),
+      );
+      await fireEvent.changeText(
+        screen.getByTestId('ingredient-name'),
+        'Red lentils',
+      );
+      await waitFor(() => {
+        expect(
+          screen.getByTestId('ai-fill-macros').props.accessibilityState
+            ?.disabled,
+        ).toBe(false);
+      });
+      await fireEvent.press(screen.getByTestId('ai-fill-macros'));
+      await waitFor(() => {
+        expect(screen.getByTestId('ingredient-kcal').props.value).toBe('350');
+      });
+      expect(
+        screen.getByTestId(`category-option-${expected}`).props
+          .accessibilityState?.selected,
+      ).toBe(true);
+    },
+  );
 });

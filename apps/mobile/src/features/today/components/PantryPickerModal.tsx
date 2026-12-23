@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { StockItem } from '../../../db';
 import { BottomSheetModal } from '../../../components/ui';
-import { i18n, useT } from '../../../i18n';
+import { useT, useLocale } from '../../../i18n';
 import { formatShortDate } from '../../../lib/format';
 import { colors } from '../../../theme/colors';
 import { spacing, typography } from '../../../theme/theme';
@@ -21,7 +21,7 @@ export function PantryPickerModal({
   onClose,
 }: PantryPickerModalProps) {
   const t = useT();
-  const locale = i18n.language || 'en';
+  const locale = useLocale();
 
   return (
     <BottomSheetModal

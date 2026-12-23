@@ -200,6 +200,7 @@ describe('Recipes library, detail and editor', () => {
 
     await fireEvent.press(screen.getByTestId('add-step'));
     await fireEvent.press(screen.getByTestId('add-step'));
+    expect(screen.getByTestId('step-technique-0').props.multiline).toBe(true);
     await fireEvent.changeText(screen.getByTestId('step-technique-0'), 'Season');
     await fireEvent.changeText(screen.getByTestId('step-technique-1'), 'Roast');
     await fireEvent.changeText(screen.getByTestId('step-temp-1'), '200');

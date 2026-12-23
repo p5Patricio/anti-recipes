@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { I18nextProvider } from 'react-i18next';
 import { StyleSheet } from 'react-native';
 import { i18n, setLocaleOverride } from '../../../src/i18n';
@@ -20,6 +20,7 @@ import {
 } from '../../../src/db';
 import { DatabaseProvider } from '../../../src/db/context';
 import TodayScreen from '../../../app/(tabs)/today/index';
+import { MacroSummaryCard } from '../../../src/features/today/components/MacroSummaryCard';
 
 const MONDAY = '2026-10-05';
 const mockPush = jest.fn();
@@ -108,6 +109,56 @@ describe('Today dashboard screen', () => {
       screen.getByText('Rango 2400-2500 kcal · Quedan 2450 kcal'),
     ).toBeTruthy();
     expect(screen.queryByText('Today')).toBeNull();
+  });
+
+  it('reformats the date as soon as the language changes', async () => {
+    await setLocaleOverride('es');
+    await renderToday();
+    expect(screen.getByText('lun, 5 oct')).toBeTruthy();
+
+    await act(async () => {
+      await setLocaleOverride('en');
+    });
+
+    expect(screen.getByText('Mon, Oct 5')).toBeTruthy();
+    expect(screen.queryByText('lun, 5 oct')).toBeNull();
+  });
+
+  it('derives left and over amounts from the rounded values shown', async () => {
+    const metric = (consumed: number, target: number) => ({
+      consumed,
+      target,
+      remaining: target - consumed,
+      fraction: consumed / target,
+      status: 'below' as const,
+      range: { min: target, max: target },
+    });
+    await render(
+      <I18nextProvider i18n={i18n}>
+        <MacroSummaryCard
+          summary={
+            {
+              kcal: metric(1000.5, 2450),
+              protein: metric(54.5, 70),
+              fat: metric(80.5, 70),
+              carbs: metric(100.5, 250),
+              fiber: metric(10, 30),
+              carbsOutsideConfiguredRange: false,
+            } as never
+          }
+        />
+      </I18nextProvider>,
+    );
+
+    expect(screen.getByText('55 / 70 g')).toBeTruthy();
+    expect(screen.getByText('15 g left')).toBeTruthy();
+    expect(screen.getByText('11 g over')).toBeTruthy();
+    expect(
+      screen.getByText('Range 2450-2450 kcal · 1449 kcal left'),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('Configured 250-250 g · 149 g left'),
+    ).toBeTruthy();
   });
 
   it('day navigation changes the date and day type', async () => {

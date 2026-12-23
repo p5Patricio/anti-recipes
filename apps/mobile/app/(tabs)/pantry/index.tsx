@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { MEAL_SLOTS } from '@anti-recipes/shared';
 import { loadDay, loadStock } from '../../../src/db';
@@ -39,27 +39,24 @@ export default function PantryTabScreen() {
 
   return (
     <ScreenContainer>
-      <ScreenHeader
-        title={t('pantryTitle')}
-        right={
-          <>
-            <Button
-              testID="compose-meal"
-              label={t('mealLogComposeMeal')}
-              variant="secondary"
-              compact
-              onPress={handleComposeMeal}
-            />
-            <Button
-              testID="log-batch"
-              label={t('pantryLogBatch')}
-              variant="primary"
-              compact
-              onPress={() => router.push('/pantry/log' as never)}
-            />
-          </>
-        }
-      />
+      <ScreenHeader title={t('pantryTitle')} />
+
+      <View testID="pantry-actions" style={styles.actions}>
+        <Button
+          testID="compose-meal"
+          label={t('mealLogComposeMeal')}
+          variant="secondary"
+          compact
+          onPress={handleComposeMeal}
+        />
+        <Button
+          testID="log-batch"
+          label={t('pantryLogBatch')}
+          variant="primary"
+          compact
+          onPress={() => router.push('/pantry/log' as never)}
+        />
+      </View>
 
       {stock.length === 0 ? (
         <EmptyState
@@ -87,6 +84,13 @@ export default function PantryTabScreen() {
 }
 
 const styles = StyleSheet.create({
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+  },
   list: {
     padding: spacing.lg,
     gap: spacing.md,

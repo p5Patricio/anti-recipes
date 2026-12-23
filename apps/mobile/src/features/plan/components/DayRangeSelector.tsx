@@ -7,7 +7,7 @@ import {
   type IsoDateString,
 } from '@anti-recipes/shared';
 import { Button, Card, Chip } from '../../../components/ui';
-import { i18n, useT } from '../../../i18n';
+import { useLocale, useT } from '../../../i18n';
 import { formatIsoDate } from '../../../lib/format';
 import { colors } from '../../../theme/colors';
 import { spacing, typography } from '../../../theme/theme';
@@ -28,7 +28,7 @@ export function DayRangeSelector({
   onDayCount,
 }: DayRangeSelectorProps) {
   const t = useT();
-  const locale = i18n.language || 'en';
+  const locale = useLocale();
   const from = dates[0];
 
   return (

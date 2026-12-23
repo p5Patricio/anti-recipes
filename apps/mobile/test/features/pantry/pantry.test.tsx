@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { I18nextProvider } from 'react-i18next';
 import { i18n, setLocaleOverride } from '../../../src/i18n';
 import { createTestDb, type TestDbHandle } from '../../db/helpers';
@@ -80,6 +80,17 @@ describe('Pantry, log batch and batch item detail', () => {
     });
     return loadStock(handle.db)[0].batchItemId;
   }
+
+  it('keeps header actions on their own row so the title is not squeezed', async () => {
+    await setLocaleOverride('es');
+    await render(wrap(<PantryScreen />));
+
+    const actions = within(screen.getByTestId('pantry-actions'));
+    expect(actions.getByTestId('compose-meal')).toBeTruthy();
+    expect(actions.getByTestId('log-batch')).toBeTruthy();
+    expect(actions.queryByText('Despensa')).toBeNull();
+    expect(screen.getByText('Despensa')).toBeTruthy();
+  });
 
   it('empty pantry invites logging the first batch', async () => {
     await render(wrap(<PantryScreen />));

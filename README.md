@@ -2,9 +2,24 @@
   <img src="apps/mobile/assets/branding/logo_duck.png" alt="anti-recipes logo" width="160">
 </p>
 
-# anti-recipes
+<h1 align="center">anti-recipes</h1>
+
+<p align="center">
+  <a href="https://github.com/p5Patricio/anti-recipes/actions/workflows/ci.yml"><img src="https://github.com/p5Patricio/anti-recipes/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/node-%3E%3D22-339933?logo=node.js&logoColor=white" alt="Node 22+">
+  <img src="https://img.shields.io/badge/Expo-React%20Native-000020?logo=expo&logoColor=white" alt="Expo React Native">
+  <img src="https://img.shields.io/badge/platform-Android-3DDC84?logo=android&logoColor=white" alt="Android">
+</p>
 
 Local-first React Native (Expo, Android) recipe book and modular batch-cooking app with calorie and carb cycling, optional on-demand sync to MongoDB Atlas through a local Node backend, and Gemini recipe assistance proxied by that backend.
+
+<p align="center">
+  <img src="docs/screenshots/recipes.png" alt="Recipe book" width="200">
+  <img src="docs/screenshots/recipe_detail.png" alt="Recipe detail" width="200">
+  <img src="docs/screenshots/pantry.png" alt="Pantry" width="200">
+  <img src="docs/screenshots/settings_cloud.png" alt="Cloud sync settings" width="200">
+</p>
 
 ## Features
 
@@ -112,3 +127,11 @@ odd/tasks/           # historical task logbooks
 ## Documentation
 
 Start at [docs/README.md](docs/README.md). Contributors and AI agents should also read [AGENTS.md](AGENTS.md).
+
+## Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and follow the [code of conduct](CODE_OF_CONDUCT.md). Report security issues privately as described in [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE) © 2026 Patricio García
