@@ -91,11 +91,13 @@ export function deserializePlanSelection(
       return defaultPlanSelection(fallbackFrom);
     }
 
-    const from = isIsoDate(parsed.from)
+    const storedFrom = isIsoDate(parsed.from)
       ? parsed.from
       : typeof parsed.from === 'string' && /^\d{4}-\d{2}-\d{2}/.test(parsed.from)
         ? parsed.from.slice(0, 10)
         : fallbackFrom;
+    // A plan never starts in the past; ISO dates compare as strings.
+    const from = storedFrom < fallbackFrom ? fallbackFrom : storedFrom;
 
     const rawDayCount =
       typeof parsed.dayCount === 'number' ? Math.trunc(parsed.dayCount) : 3;

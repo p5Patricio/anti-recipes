@@ -14,6 +14,7 @@ import {
   loadStock,
   saveRecipe,
   seedDatabase,
+  setSetting,
   softDelete,
   userProfiles,
 } from '../../../src/db';
@@ -287,6 +288,29 @@ describe('Batch planner and shopping list', () => {
     expect(screen.getByText('Grilled chicken')).toBeTruthy();
     expect(screen.getByTestId('batch-raw-0').props.value).toBe('2135');
     expect(screen.getByTestId('batch-cooked-0').props.value).toBe('');
+  });
+
+  it('loads a stored past start date as today', async () => {
+    setSetting(
+      handle.db,
+      'active_plan_selection',
+      JSON.stringify({ from: '2026-10-01', dayCount: 3 }),
+    );
+    await render(wrap(<PlanScreen />));
+
+    expect(screen.getByText('Mon, Oct 5 · Training')).toBeTruthy();
+    expect(screen.queryByText(/Oct 1 /)).toBeNull();
+  });
+
+  it('keeps a stored future start date', async () => {
+    setSetting(
+      handle.db,
+      'active_plan_selection',
+      JSON.stringify({ from: '2026-10-12', dayCount: 3 }),
+    );
+    await render(wrap(<PlanScreen />));
+
+    expect(screen.getByText('Mon, Oct 12 · Training')).toBeTruthy();
   });
 
   it('asks to set up targets when no nutrition plan exists', async () => {

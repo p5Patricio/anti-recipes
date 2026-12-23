@@ -16,6 +16,7 @@ import {
   targetsFor,
   type IsoDateString,
   type MealLineInput,
+  type NutritionPlan,
 } from '@anti-recipes/shared';
 import {
   getRecipeDetail,
@@ -42,8 +43,9 @@ import {
   ScreenContainer,
   ScreenHeader,
 } from '../src/components/ui';
-import { i18n, useT } from '../src/i18n';
+import { useLocale, useT } from '../src/i18n';
 import { formatIsoDate, formatNumber, parseNumber } from '../src/lib/format';
+import { mealPortionFactor, portionGrams } from '../src/features/compose/portion';
 import { IngredientPickerModal } from '../src/features/recipes/components/IngredientPickerModal';
 import { MealLineCard } from '../src/features/today/components/MealLineCard';
 import { MealTotalsCard } from '../src/features/today/components/MealTotalsCard';
@@ -88,6 +90,7 @@ function buildLinesForSlot(
   stock: readonly StockItem[],
   ingredients: readonly IngredientRow[],
   prefillRecipeId: string | null,
+  plan: NutritionPlan | null,
 ): ComposeLine[] {
   const existing = dayMeals.find((m) => m.slot === slot);
   if (existing) {
@@ -142,12 +145,22 @@ function buildLinesForSlot(
 
     const detail = getRecipeDetail(db, prefillRecipeId);
     if (detail) {
+      const factor = mealPortionFactor({
+        recipeProteinG: mealTotals(
+          detail.ingredients.map((l) => ({
+            per100g: ingredientPer100g(l.ingredient),
+            grams: l.rawG,
+          })),
+        ).protein,
+        proteinPerMeal: plan?.proteinPerMeal,
+        mealsPerDay: plan?.mealsPerDay,
+      });
       return detail.ingredients.map((l) => ({
         idKey: `i${l.ingredient.id}`,
         stock: null,
         ingredient: l.ingredient,
         heldG: 0,
-        gramsText: formatNumber(l.rawG),
+        gramsText: formatNumber(portionGrams(l.rawG, factor)),
       }));
     }
   }
@@ -168,7 +181,7 @@ export default function ComposeMealScreen() {
   const today = useToday();
   const router = useRouter();
   const t = useT();
-  const locale = i18n.language || 'en';
+  const locale = useLocale();
   const params = useLocalSearchParams<{
     date?: string;
     slot?: string;
@@ -209,6 +222,7 @@ export default function ComposeMealScreen() {
       snapshot.stock,
       snapshot.ingredients,
       recipeIdParam,
+      snapshot.plan,
     ),
   );
   const [submitted, setSubmitted] = useState(false);
@@ -241,7 +255,15 @@ export default function ComposeMealScreen() {
     setSubmitted(false);
     setNotice(null);
     setLines(
-      buildLinesForSlot(db, nextSlot, dayMeals, stock, ingredients, null),
+      buildLinesForSlot(
+        db,
+        nextSlot,
+        dayMeals,
+        stock,
+        ingredients,
+        null,
+        plan,
+      ),
     );
   };
 
@@ -311,7 +333,11 @@ export default function ComposeMealScreen() {
         })),
       });
       notifyDbChange();
-      router.back();
+      if (recipeIdParam) {
+        router.dismissTo('/(tabs)/today' as never);
+      } else {
+        router.back();
+      }
     } catch (e) {
       setErrorBanner(t('mealLogSaveError', { error: String(e) }));
     }

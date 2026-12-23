@@ -20,10 +20,15 @@ import ComposeMealScreen from '../../../app/compose';
 
 const MONDAY = '2026-10-05';
 const mockBack = jest.fn();
+const mockDismissTo = jest.fn();
 let mockParams: Record<string, string> = {};
 
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: jest.fn(), back: mockBack }),
+  useRouter: () => ({
+    push: jest.fn(),
+    back: mockBack,
+    dismissTo: mockDismissTo,
+  }),
   useLocalSearchParams: () => mockParams,
   Stack: { Screen: () => null },
 }));
@@ -38,6 +43,7 @@ describe('Compose meal screen', () => {
     seedDatabase(handle.db);
     await setLocaleOverride('en');
     mockBack.mockReset();
+    mockDismissTo.mockReset();
     mockParams = { date: MONDAY, slot: '1' };
 
     const chicken = listIngredients(handle.db).find(
@@ -104,6 +110,7 @@ describe('Compose meal screen', () => {
 
     await fireEvent.press(screen.getByTestId('save-meal'));
     expect(mockBack).toHaveBeenCalled();
+    expect(mockDismissTo).not.toHaveBeenCalled();
 
     const meal = loadDay(handle.db, MONDAY)[0];
     expect(meal.slot).toBe(1);
@@ -241,10 +248,58 @@ describe('Compose meal screen', () => {
       name: 'Egg omelette',
       kind: 'complete',
       expectedYieldFactor: 0.9,
-      ingredients: [{ ingredientId: egg.id, rawG: 150 }],
+      ingredients: [{ ingredientId: egg.id, rawG: 600 }],
     });
     mockParams = { recipeId: omeletteId };
     await renderComposer();
-    expect(screen.getByTestId(`grams-i${egg.id}`).props.value).toBe('150');
+    // 600 g egg = 75.6 g protein; 600 * 52.5 / 75.6 = 417 g
+    expect(screen.getByTestId(`grams-i${egg.id}`).props.value).toBe('417');
+  });
+
+  function saveFreshRecipe(lines: Record<string, number>): string {
+    return saveRecipe(handle.db, {
+      name: 'Fresh recipe',
+      kind: 'complete',
+      expectedYieldFactor: 0.9,
+      ingredients: Object.entries(lines).map(([name, rawG]) => ({
+        ingredientId: ingredientByName(name).id,
+        rawG,
+      })),
+    });
+  }
+
+  function gramsValue(name: string): string {
+    return screen.getByTestId(`grams-i${ingredientByName(name).id}`).props.value;
+  }
+
+  it('scales every raw line to one protein-per-meal portion', async () => {
+    mockParams = {
+      recipeId: saveFreshRecipe({ 'Chicken breast': 800, 'Olive oil': 20 }),
+    };
+    await renderComposer();
+    // 800 g chicken = 180 g protein; factor 52.5 / 180
+    expect(gramsValue('Chicken breast')).toBe('233');
+    expect(gramsValue('Olive oil')).toBe('6');
+  });
+
+  it('keeps the full batch when it holds less protein than one meal', async () => {
+    mockParams = { recipeId: saveFreshRecipe({ Egg: 150 }) };
+    await renderComposer();
+    expect(gramsValue('Egg')).toBe('150');
+  });
+
+  it('splits a protein-free recipe across the meals of the day', async () => {
+    mockParams = { recipeId: saveFreshRecipe({ 'Olive oil': 90 }) };
+    await renderComposer();
+    expect(gramsValue('Olive oil')).toBe('30');
+  });
+
+  it('goes to Today after saving a meal that came from a recipe', async () => {
+    mockParams = { recipeId: chickenRecipeId };
+    await renderComposer();
+    await fireEvent.press(screen.getByTestId('save-meal'));
+    expect(mockDismissTo).toHaveBeenCalledWith('/(tabs)/today');
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(loadDay(handle.db, MONDAY)).toHaveLength(1);
   });
 });
