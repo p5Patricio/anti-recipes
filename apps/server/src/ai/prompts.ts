@@ -1,4 +1,5 @@
 import {
+  INGREDIENT_CATEGORIES,
   MAX_RECIPE_YIELD_FACTOR,
   RECIPE_KINDS,
   type IngredientMacrosRequest,
@@ -63,12 +64,13 @@ export const RECIPE_DRAFT_JSON_SCHEMA = {
 export const INGREDIENT_MACROS_JSON_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['kcal', 'protein', 'fat', 'fiber'],
+  required: ['kcal', 'protein', 'fat', 'fiber', 'category'],
   properties: {
     kcal: { type: 'number', minimum: 0, maximum: 900 },
     protein: { type: 'number', minimum: 0, maximum: 100 },
     fat: { type: 'number', minimum: 0, maximum: 100 },
     fiber: { type: 'number', minimum: 0, maximum: 100 },
+    category: { type: 'string', enum: [...INGREDIENT_CATEGORIES] },
   },
 } as const;
 
@@ -76,6 +78,15 @@ function languageInstruction(locale: 'en' | 'es'): string {
   return locale === 'es'
     ? 'Respond in neutral Latin American Spanish.'
     : 'Respond in clear English.';
+}
+
+function existingToolLines(toolNames: readonly string[]): string[] {
+  if (toolNames.length === 0) return [];
+  return [
+    'For "toolNames": when an existing tool below is equivalent to a tool you need, reuse its exact name verbatim (do not translate or rephrase it). Add a new name only when nothing equivalent exists.',
+    'Existing tools:',
+    ...toolNames.map((name) => `- "${name}"`),
+  ];
 }
 
 export function buildRecipeFromIngredientsPrompt(
@@ -95,6 +106,7 @@ export function buildRecipeFromIngredientsPrompt(
     'For each step, put the instruction in "technique", the cooking temperature in whole degrees Celsius in "tempC", and the duration in whole minutes in "minutes"; use null when a step has no temperature or no duration.',
     'Available ingredients:',
     ingredientLines,
+    ...existingToolLines(input.toolNames ?? []),
   ].join('\n');
 }
 
@@ -105,6 +117,7 @@ export function buildIngredientMacrosPrompt(
     'Estimate standard raw nutrition values per 100 grams for the following food ingredient.',
     languageInstruction(input.locale),
     'Return kcal, protein (g), fat (g), and fiber (g) per 100 g.',
+    `Set "category" to the best match from: ${INGREDIENT_CATEGORIES.join(', ')}.`,
     'All values must be >= 0, kcal <= 900, and protein + fat + fiber <= 100.',
     `Ingredient: "${input.name}"`,
   ].join('\n');

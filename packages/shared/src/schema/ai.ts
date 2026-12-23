@@ -4,6 +4,18 @@ import { recipeKindSchema } from './entities';
 export const aiLocaleSchema = z.enum(['en', 'es']);
 export type AiLocale = z.infer<typeof aiLocaleSchema>;
 
+export const INGREDIENT_CATEGORIES = [
+  'protein',
+  'carb',
+  'vegetable',
+  'fruit',
+  'fat',
+  'other',
+] as const;
+
+/** Most existing tool names a recipe request may carry. */
+export const MAX_REQUEST_TOOL_NAMES = 200;
+
 export const recipeDraftIngredientSchema = z
   .object({
     ingredientId: z.string().min(1),
@@ -50,6 +62,8 @@ export const ingredientMacrosSchema = z
     protein: z.number().finite().min(0).max(100),
     fat: z.number().finite().min(0).max(100),
     fiber: z.number().finite().min(0).max(100),
+    /** Optional so answers from an older server still validate. */
+    category: z.enum(INGREDIENT_CATEGORIES).optional(),
   })
   .strict()
   .superRefine((macros, ctx) => {
@@ -76,6 +90,10 @@ export const recipeFromIngredientsRequestSchema = z
           .strict(),
       )
       .min(1),
+    toolNames: z
+      .array(z.string().trim().min(1))
+      .max(MAX_REQUEST_TOOL_NAMES)
+      .optional(),
   })
   .strict();
 

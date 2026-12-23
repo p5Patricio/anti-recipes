@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import {
   MAX_RECIPE_YIELD_FACTOR,
+  MAX_REQUEST_TOOL_NAMES,
   RECIPE_KINDS,
   newId,
   recipeNutrition,
@@ -26,7 +27,6 @@ import {
   saveRecipe,
   type IngredientRow,
   type RecipeDetail,
-  type ToolRow,
 } from '../../../db';
 import { notifyDbChange, useDb, useDbVersion } from '../../../db/context';
 import { useCloudHealth } from '../../../cloud/context';
@@ -46,6 +46,7 @@ import { pickAndStoreImage } from '../../../lib/images';
 import { colors } from '../../../theme/colors';
 import { radius, spacing, typography } from '../../../theme/theme';
 import { recipeKindLabel } from '../labels';
+import { findToolByName, sameToolName } from '../toolMatching';
 import { IngredientPickerModal } from './IngredientPickerModal';
 import { RecipeSummaryCard } from './RecipeSummaryCard';
 import { StepEditorCard, type StepDraftState } from './StepEditorCard';
@@ -219,9 +220,7 @@ export function RecipeEditorForm({
   const handleConfirmAddTool = () => {
     const trimmed = newToolName.trim();
     if (trimmed.length === 0) return;
-    const match = allTools.find(
-      (tool: ToolRow) => tool.name.toLowerCase() === trimmed.toLowerCase(),
-    );
+    const match = findToolByName(allTools, trimmed);
     const id = match ? match.id : addTool(db, trimmed);
     if (!match) {
       notifyDbChange();
@@ -309,6 +308,10 @@ export function RecipeEditorForm({
       const result = await cloud.api.recipeFromIngredients({
         locale,
         ingredients: chosen.map((ing) => ({ id: ing.id, name: ing.name })),
+        toolNames: allTools
+          .map((tool) => tool.name.trim())
+          .filter((toolName) => toolName.length > 0)
+          .slice(0, MAX_REQUEST_TOOL_NAMES),
       });
       if (!result.ok) {
         setErrorBanner(aiErrorMessage(result.error));
@@ -331,15 +334,11 @@ export function RecipeEditorForm({
       const matchedToolIds = new Set<string>();
       const unmatchedToolNames: string[] = [];
       for (const toolName of draft.toolNames) {
-        const match = allTools.find(
-          (tool) => tool.name.toLowerCase() === toolName.toLowerCase(),
-        );
+        const match = findToolByName(allTools, toolName);
         if (match) {
           matchedToolIds.add(match.id);
         } else if (
-          !unmatchedToolNames.some(
-            (u) => u.toLowerCase() === toolName.toLowerCase(),
-          )
+          !unmatchedToolNames.some((u) => sameToolName(u, toolName))
         ) {
           unmatchedToolNames.push(toolName);
         }
@@ -392,9 +391,7 @@ export function RecipeEditorForm({
       for (const pendingName of pendingAiToolNames) {
         const trimmed = pendingName.trim();
         if (trimmed.length === 0) continue;
-        const match = allTools.find(
-          (tool: ToolRow) => tool.name.toLowerCase() === trimmed.toLowerCase(),
-        );
+        const match = findToolByName(allTools, trimmed);
         const createdId = match ? match.id : addTool(db, trimmed);
         resolvedToolIds.add(createdId);
       }

@@ -195,6 +195,8 @@ export {
   type VersionedRow,
 } from './backup/merge';
 export {
+  INGREDIENT_CATEGORIES,
+  MAX_REQUEST_TOOL_NAMES,
   aiLocaleSchema,
   ingredientMacrosRequestSchema,
   ingredientMacrosSchema,

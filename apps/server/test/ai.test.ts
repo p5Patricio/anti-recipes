@@ -66,6 +66,31 @@ describe('AI endpoints', () => {
       await app.close();
     });
 
+    it('passes the existing tool names into the prompt', async () => {
+      const prompts: string[] = [];
+      const app = buildApp({
+        db: stubDb,
+        token,
+        gemini: {
+          async generateJson(prompt: string) {
+            prompts.push(prompt);
+            return validDraft;
+          },
+        },
+      });
+
+      const res = await app.inject({
+        method: 'POST',
+        url: '/ai/recipe-from-ingredients',
+        headers: authHeaders,
+        payload: { ...validRequest, toolNames: ['Chef knife'] },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(prompts[0]).toContain('- "Chef knife"');
+      await app.close();
+    });
+
     it('returns 502 badModelOutput when model returns negative grams', async () => {
       const badDraft = {
         ...validDraft,

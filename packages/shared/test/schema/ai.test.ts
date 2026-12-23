@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  INGREDIENT_CATEGORIES,
   ingredientMacrosSchema,
   recipeDraftSchema,
+  recipeFromIngredientsRequestSchema,
 } from '../../src/schema/ai';
 
 describe('AI schemas', () => {
@@ -122,6 +124,38 @@ describe('AI schemas', () => {
         fat: 0,
         fiber: 0,
       }).success,
+    ).toBe(false);
+  });
+
+  it('accepts optional existing tool names in the recipe request', () => {
+    const base = {
+      locale: 'en',
+      ingredients: [{ id: 'ing-1', name: 'Chicken breast' }],
+    };
+    const parse = (extra: object) =>
+      recipeFromIngredientsRequestSchema.safeParse({ ...base, ...extra });
+
+    expect(parse({}).success).toBe(true);
+    expect(parse({ toolNames: [] }).success).toBe(true);
+    expect(parse({ toolNames: [' Chef knife '] }).data?.toolNames).toEqual([
+      'Chef knife',
+    ]);
+    expect(parse({ toolNames: [' '] }).success).toBe(false);
+    expect(parse({ toolNames: Array(200).fill('Pot') }).success).toBe(true);
+    expect(parse({ toolNames: Array(201).fill('Pot') }).success).toBe(false);
+  });
+
+  it('accepts an optional known category with the macros', () => {
+    const macros = { kcal: 120, protein: 22, fat: 2, fiber: 0 };
+    expect(ingredientMacrosSchema.safeParse(macros).success).toBe(true);
+    for (const category of INGREDIENT_CATEGORIES) {
+      expect(
+        ingredientMacrosSchema.safeParse({ ...macros, category }).data
+          ?.category,
+      ).toBe(category);
+    }
+    expect(
+      ingredientMacrosSchema.safeParse({ ...macros, category: 'dairy' }).success,
     ).toBe(false);
   });
 });
