@@ -15,7 +15,7 @@ import {
   ScreenContainer,
   ScreenHeader,
 } from '../../../src/components/ui';
-import { i18n, useT } from '../../../src/i18n';
+import { useT, useLocale } from '../../../src/i18n';
 import { formatGrams, formatIsoDate } from '../../../src/lib/format';
 import {
   buildBatchPlanFromSelection,
@@ -36,7 +36,7 @@ export default function ShoppingListScreen() {
   const today = useToday();
   const router = useRouter();
   const t = useT();
-  const locale = i18n.language || 'en';
+  const locale = useLocale();
 
   const [checked, setChecked] = useState<Set<string>>(() =>
     loadShoppingChecked(db),

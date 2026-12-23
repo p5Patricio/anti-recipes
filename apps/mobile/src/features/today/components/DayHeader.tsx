@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { DayType, IsoDateString } from '@anti-recipes/shared';
 import { Button, StatusPill } from '../../../components/ui';
-import { i18n, useT } from '../../../i18n';
+import { useT, useLocale } from '../../../i18n';
 import { formatIsoDate } from '../../../lib/format';
 import { colors } from '../../../theme/colors';
 import { spacing, typography } from '../../../theme/theme';
@@ -43,7 +43,7 @@ export function DayHeader({
   onToday,
 }: DayHeaderProps) {
   const t = useT();
-  const locale = i18n.language || 'en';
+  const locale = useLocale();
 
   return (
     <View style={styles.container}>

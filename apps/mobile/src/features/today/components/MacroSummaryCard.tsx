@@ -10,12 +10,17 @@ import { MetricBar, rangeText } from './MetricBar';
 export function MacroSummaryCard({ summary }: { readonly summary: DaySummary }) {
   const t = useT();
 
+  // Derived from the rounded values MetricBar shows, so the texts agree.
+  const remainingParams = (p: MetricProgress) => {
+    const diff = Math.round(p.target) - Math.round(p.consumed);
+    return {
+      context: diff >= 0 ? 'left' : 'over',
+      amount: Math.abs(diff),
+    };
+  };
+
   const leftText = (p: MetricProgress, unit: string) =>
-    t('mealLogRemaining', {
-      context: p.remaining >= 0 ? 'left' : 'over',
-      amount: Math.round(Math.abs(p.remaining)),
-      unit,
-    });
+    t('mealLogRemaining', { ...remainingParams(p), unit });
 
   const withRangeText = (
     key: 'mealLogRangeWithRemaining' | 'mealLogConfiguredWithRemaining',
@@ -23,9 +28,8 @@ export function MacroSummaryCard({ summary }: { readonly summary: DaySummary }) 
     unit: string,
   ) =>
     t(key, {
-      context: p.remaining >= 0 ? 'left' : 'over',
+      ...remainingParams(p),
       range: rangeText(p, unit),
-      amount: Math.round(Math.abs(p.remaining)),
       unit,
     });
 

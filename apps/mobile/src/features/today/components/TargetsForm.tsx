@@ -29,7 +29,7 @@ import {
   NoticeBanner,
   TextField,
 } from '../../../components/ui';
-import { i18n, useT } from '../../../i18n';
+import { useT, useLocale } from '../../../i18n';
 import {
   formatNumber,
   formatWeekdayShort,
@@ -82,7 +82,7 @@ export function TargetsForm({
 }: TargetsFormProps) {
   const db = useDb();
   const t = useT();
-  const locale = i18n.language || 'en';
+  const locale = useLocale();
 
   // Loaded ONCE from initial props and kept strictly local.
   const [weight, setWeight] = useState(() =>

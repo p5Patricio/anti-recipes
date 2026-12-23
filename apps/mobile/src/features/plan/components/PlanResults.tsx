@@ -8,7 +8,7 @@ import type {
   TargetStatus,
 } from '@anti-recipes/shared';
 import { Card, StatusPill } from '../../../components/ui';
-import { i18n, useT } from '../../../i18n';
+import { useT, useLocale } from '../../../i18n';
 import { formatGrams, formatIsoDate } from '../../../lib/format';
 import { macroLineText } from '../../recipes/labels';
 import { DayTypeBadge } from '../../today/components/DayHeader';
@@ -28,7 +28,7 @@ export function DayNeedCard({
   readonly testID?: string;
 }) {
   const t = useT();
-  const locale = i18n.language || 'en';
+  const locale = useLocale();
   const dayNum = Number(need.date.split('-')[2]);
 
   return (

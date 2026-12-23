@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { scaleNutrients } from '@anti-recipes/shared';
 import type { StockItem } from '../../../db';
 import { StatusPill } from '../../../components/ui';
-import { i18n, useT } from '../../../i18n';
+import { useT, useLocale } from '../../../i18n';
 import { formatShortDate } from '../../../lib/format';
 import { macroLineText } from '../../recipes/labels';
 import { colors } from '../../../theme/colors';
@@ -16,7 +16,7 @@ export interface StockCardProps {
 
 export function StockCard({ item, onPress }: StockCardProps) {
   const t = useT();
-  const locale = i18n.language || 'en';
+  const locale = useLocale();
   const left = Math.max(0, item.remainingG);
   const per100 = scaleNutrients(item.nutrientsPerCookedGram, 100);
   const barColor = item.isEmpty

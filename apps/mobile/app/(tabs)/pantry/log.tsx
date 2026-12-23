@@ -29,7 +29,7 @@ import {
   ScreenHeader,
   TextField,
 } from '../../../src/components/ui';
-import { i18n, useT } from '../../../src/i18n';
+import { useT, useLocale } from '../../../src/i18n';
 import { formatIsoDate, formatNumber, parseNumber } from '../../../src/lib/format';
 import {
   buildRecipeSummaries,
@@ -77,7 +77,7 @@ export default function LogBatchScreen() {
   const today = useToday();
   const router = useRouter();
   const t = useT();
-  const locale = i18n.language || 'en';
+  const locale = useLocale();
   const params = useLocalSearchParams<{
     prefill?: string;
     coversFrom?: string;
